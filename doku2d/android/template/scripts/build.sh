@@ -18,7 +18,8 @@ case "$ABI" in
     *) echo "Unsupported ABI: $ABI"; exit 1 ;;
 esac
 SFML_BUILD="$BUILD_ROOT/build-sfml$SUFFIX"
-NATIVE_BUILD="$BUILD_ROOT/build-native-doku2d$SUFFIX"
+NATIVE_SOURCE="$BUILD_ROOT/native-doku2d-source"
+NATIVE_BUILD="$BUILD_ROOT/build-doku2d-native$SUFFIX"
 mkdir -p "$BUILD_ROOT" "$DOWNLOADS" "$BUILD_ROOT/sources" "$BUILD_ROOT/tools"
 # CPython and SFML share source trees between ABIs.
 exec 9>"$BUILD_ROOT/.doku2d-build.lock"
@@ -106,7 +107,15 @@ cmake --build "$SFML_BUILD" --parallel "$JOBS"
 cmake --install "$SFML_BUILD"
 
 echo "=== Building all five PySFML modules and the Android entry point ==="
-cmake -G Ninja -S "$PROJECT/native" -B "$NATIVE_BUILD" \
+# CMake caches the absolute source path. Keep that path stable when switching
+# between a checkout, a wheel installation and different Python environments.
+mkdir -p "$NATIVE_SOURCE"
+for name in CMakeLists.txt main.cpp; do
+    if ! cmp -s "$PROJECT/native/$name" "$NATIVE_SOURCE/$name"; then
+        cp "$PROJECT/native/$name" "$NATIVE_SOURCE/$name"
+    fi
+done
+cmake -G Ninja -S "$NATIVE_SOURCE" -B "$NATIVE_BUILD" \
     -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI="$ABI" -DANDROID_PLATFORM=android-24 -DANDROID_STL=c++_shared \
     -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release \
