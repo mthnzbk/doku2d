@@ -179,8 +179,9 @@ def main(argv=None):
     run.add_argument('--project', default='.')
     run.add_argument('--frames', type=int)
     run.add_argument('--device', help='Android device serial')
-    build = commands.add_parser('build', help='Build a desktop application or an Android APK')
+    build = commands.add_parser('build', help='Build a desktop application, Android APK or release AAB')
     build.add_argument('target', nargs='?', choices=('android',))
+    build.add_argument('variant', nargs='?', choices=('release',), help='Sign an Android release bundle')
     build.add_argument('--project', default='.')
     build.add_argument('--abi', choices=('arm64-v8a', 'x86_64'), help='Android processor architecture')
     atlas = commands.add_parser('atlas', help='Pack PNG files into a sprite atlas')
@@ -206,7 +207,7 @@ def main(argv=None):
             return 0
         if args.target == 'android':
             from ..android.build_android import build_android
-            print(build_android(args.project, args.abi or 'arm64-v8a'))
+            print(build_android(args.project, args.abi or 'arm64-v8a', release=args.variant == 'release'))
             return 0
         if args.abi:
             build.error('--abi requires the android target')

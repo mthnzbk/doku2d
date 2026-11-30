@@ -4,6 +4,13 @@ set -euo pipefail
 PROJECT=$(cd "$(dirname "$0")/.." && pwd)
 INPUT=$(realpath "$1")
 ABI="$2"
+VARIANT=${3:-debug}
+SIGNING_ALIAS=${4:-}
+case "$VARIANT" in
+    debug) SDK_API=35 ;;
+    release) SDK_API=36 ;;
+    *) echo "Unsupported Android build: $VARIANT"; exit 1 ;;
+esac
 DEFAULT_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/doku2d/android"
 # Reuse the cache from the original SFML Android prototype when available.
 if [[ -d /opt/koraandroid/tools && -w /opt/koraandroid ]]; then
@@ -62,10 +69,10 @@ NDK="$TOOLS/android-ndk-r28c"
 mkdir -p "$ANDROID_HOME/ndk"
 [[ -e "$ANDROID_HOME/ndk/28.2.13676358" ]] || ln -s "$NDK" "$ANDROID_HOME/ndk/28.2.13676358"
 SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ||
-      ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt" ]]; then
+if [[ ! -f "$ANDROID_HOME/platforms/android-$SDK_API/android.jar" ||
+      ! -x "$ANDROID_HOME/build-tools/$SDK_API.0.0/aapt" ]]; then
     # sdkmanager asks the developer to accept the SDK terms on first install.
-    "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+    "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-$SDK_API" "build-tools;$SDK_API.0.0" "platform-tools"
 fi
 
 echo "=== Building CPython from source ==="
@@ -126,16 +133,17 @@ cmake --build "$NATIVE_BUILD" --parallel "$JOBS"
 echo "=== Packaging the Android project ==="
 STAGED=$(mktemp -d "$BUILD_ROOT/doku2d-project.XXXXXXXX")
 trap 'rm -rf -- "$STAGED"' EXIT
-python3 - "$PROJECT" "$INPUT" "$STAGED" <<'PY'
+python3 - "$PROJECT" "$INPUT" "$STAGED" "$VARIANT" <<'PY'
 import json
 from pathlib import Path
 import shutil, sys
-source, game, target = map(Path, sys.argv[1:])
+source, game, target = map(Path, sys.argv[1:4])
+variant = sys.argv[4]
 for name in ("settings.gradle", "build.gradle", "gradle.properties"):
     shutil.copy2(source / name, target / name)
 shutil.copytree(source / "app", target / "app")
-# Gradle merges this project's debug manifest and resources over app/src/main.
-shutil.copytree(game / "android", target / "app/src/debug")
+# Gradle merges this project's manifest and resources into either build type.
+shutil.copytree(game / "android", target / "app/src" / variant)
 icon = target / "app/src/main/res/mipmap-xxhdpi/ic_launcher.png"
 icon.parent.mkdir(parents=True)
 shutil.copy2(game / "icon.png", icon)
@@ -154,5 +162,17 @@ python3 "$PROJECT/scripts/collect_notices.py" --sources "$SRC" \
     --sfml-build "$SFML_BUILD" --ndk "$NDK" --project "$STAGED"
 printf 'sdk.dir=%s\n' "$ANDROID_HOME" > "$STAGED/local.properties"
 cd "$STAGED"
-"$TOOLS/gradle-8.11.1/bin/gradle" --no-daemon "-PtargetAbi=$ABI" assembleDebug
-cp app/build/outputs/apk/debug/app-debug.apk "$INPUT/app-debug.apk"
+gradle=("$TOOLS/gradle-8.11.1/bin/gradle" --no-daemon "-PtargetAbi=$ABI" "-Pdoku2dAndroidApi=$SDK_API")
+if [[ "$VARIANT" == release ]]; then
+    "${gradle[@]}" bundleRelease
+    # jarsigner reads passwords directly from the environment. The signing
+    # key and credentials are separate from Gradle's project and output.
+    jarsigner -keystore "$INPUT/release.keystore" \
+        -storepass:env DOKU2D_ANDROID_KEYSTORE_PASSWORD \
+        -keypass:env DOKU2D_ANDROID_KEY_PASSWORD \
+        -signedjar "$INPUT/app-release.aab" app/build/outputs/bundle/release/app-release.aab "$SIGNING_ALIAS"
+    jarsigner -verify "$INPUT/app-release.aab"
+else
+    "${gradle[@]}" assembleDebug
+    cp app/build/outputs/apk/debug/app-debug.apk "$INPUT/app-debug.apk"
+fi

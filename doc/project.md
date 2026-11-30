@@ -179,6 +179,38 @@ Gradle proje manifestini motorun manifestiyle birleştirir. Mevcut bir
 niteliği değiştirmek için gerektiğinde `tools:replace` kullan.
 Uygulama kimliği ve sürüm ayarları `doku2d.toml` üzerinden yönetilir.
 
+## İmzalı Android yayın paketi
+
+`doku2d build android release` varsayılan olarak ARM64 için
+`dist/android/` altında imzalı bir `.aab` oluşturur. Yayın derlemesi
+Android 16’yı (API 36) hedefler ve projeye özel manifest ile kaynakları kullanır.
+
+```toml
+[android]
+application_id = "org.ornek.oyun"
+version_code = 1
+version_name = "1.0.0"
+
+[android.signing]
+keystore = "../anahtarlar/oyun-upload.p12"
+key_alias = "oyun-upload"
+```
+
+Yükleme anahtarın yoksa `../anahtarlar/` dizinini oluşturup JDK’daki
+`keytool` ile bir anahtar üret.
+
+```sh
+keytool -genkeypair -keystore ../anahtarlar/oyun-upload.p12 -storetype PKCS12 -alias oyun-upload -keyalg RSA -keysize 2048 -validity 10000
+doku2d build android release
+```
+
+Terminalde keystore parolası gizli olarak sorulur. Otomatik derlemede
+`DOKU2D_ANDROID_KEYSTORE_PASSWORD` ortam değişkenini kullan. Anahtarın ayrı
+bir parolası varsa `DOKU2D_ANDROID_KEY_PASSWORD` ile ver. İmzalama dosyasının
+yolunu ve anahtar adını otomatik derlemede `DOKU2D_ANDROID_KEYSTORE` ve
+`DOKU2D_ANDROID_KEY_ALIAS` ile de ayarlayabilirsin. Yükleme anahtarını
+projenin dışında sakla. [Android imzalama kılavuzu](https://developer.android.com/build/building-cmdline#sign_bundle)
+
 ## Telefonda veya emülatörde çalıştırma
 
 `doku2d run android` bağlı cihazın işlemci türünü algılar, APK’yı derler,

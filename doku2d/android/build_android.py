@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Build an Android debug APK with Python 3.11+ and the bundled template."""
+"""Build an Android debug APK or signed release bundle with Python 3.11+."""
 
 import argparse
+from getpass import getpass
 from importlib.metadata import PackageNotFoundError, distribution
 import json
 import os
@@ -19,6 +20,9 @@ from xml.etree import ElementTree
 ENGINE = Path(__file__).resolve().parents[1]
 TEMPLATE = Path(__file__).with_name("template")
 ABIS = ("arm64-v8a", "x86_64")
+STORE_PASSWORD = "DOKU2D_ANDROID_KEYSTORE_PASSWORD"
+KEY_PASSWORD = "DOKU2D_ANDROID_KEY_PASSWORD"
+KEYSTORE_EXTENSIONS = (".jks", ".keystore", ".p12", ".pfx")
 APPLICATION_ID = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+")
 EXCLUDED = {"venv", "__pycache__",
             ".user-data", "build", "dist", "node_modules"}
@@ -37,16 +41,25 @@ def _wsl_prefix():
     return ["wsl.exe", *(["--distribution", distro] if distro else []), "--exec"]
 
 
-def _run_builder(staging, abi):
+def _run_builder(staging, abi, *, variant, alias, passwords):
     # Windows projects stay on the Windows drive, with native compilation in WSL.
     script = TEMPLATE / "scripts" / "build.sh"
+    arguments = [abi, variant]
+    if alias:
+        arguments.append(alias)
+    env = {**os.environ, **passwords} if passwords else None
     if sys.platform == "win32":
         wsl = _wsl_prefix()
         paths = [subprocess.check_output([*wsl, "wslpath", "-a", str(path)], text=True).strip()
                  for path in (script, staging)]
-        subprocess.run([*wsl, "bash", *paths, abi], check=True)
+        if env is not None:
+            # Forward credentials through WSL's environment, not its arguments.
+            inherited = [item for item in env.get("WSLENV", "").split(":")
+                         if item and item.split("/")[0] not in passwords]
+            env["WSLENV"] = ":".join([*inherited, *passwords])
+        subprocess.run([*wsl, "bash", *paths, *arguments], env=env, check=True)
     elif sys.platform.startswith("linux") and platform.machine() in ("x86_64", "amd64"):
-        subprocess.run(["bash", str(script), str(staging), abi], check=True)
+        subprocess.run(["bash", str(script), str(staging), *arguments], env=env, check=True)
     elif sys.platform == "darwin" or sys.platform.startswith("linux"):
         # The pinned NDK and Python cross-build scripts use Linux x86-64 binaries.
         # Docker supplies the same environment on Intel and Apple Silicon Macs.
@@ -55,23 +68,26 @@ def _run_builder(staging, abi):
         image = "doku2d-android-builder:ubuntu24.04"
         subprocess.run(["docker", "build", "--platform", "linux/amd64", "-t", image,
                         str(TEMPLATE)], check=True)
+        forwarded = [argument for name in passwords for argument in ("-e", name)]
         subprocess.run(["docker", "run", "--rm", "-it" if sys.stdin.isatty() else "-i",
                         "--platform", "linux/amd64",
                         "-v", f"{TEMPLATE}:/template:ro", "-v", f"{staging}:/work",
                         "-v", "doku2d-android-cache:/cache",
                         "-e", "DOKU2D_ANDROID_CACHE=/cache",
                         "-e", "GRADLE_USER_HOME=/cache/gradle-home",
-                        image, "bash", "/template/scripts/build.sh", "/work", abi], check=True)
+                        *forwarded, image, "bash", "/template/scripts/build.sh", "/work",
+                        *arguments], env=env, check=True)
     else:
         raise RuntimeError(f"Android builds are unsupported on {sys.platform}.")
 
 
-def _stage_project(root, staging, entry, build_directory, engine, package_assets):
+def _stage_project(root, staging, entry, build_directory, engine, package_assets, keystore):
     def ignore(directory, names):
         directory = Path(directory)
         return [name for name in names if name.startswith(".") or name in EXCLUDED
-                or name.endswith((".pyc", ".apk", ".aab", ".whl"))
+                or name.lower().endswith((".pyc", ".apk", ".aab", ".whl", *KEYSTORE_EXTENSIONS))
                 or (directory / name).resolve() == build_directory
+                or (keystore is not None and (directory / name).resolve() == keystore)
                 or (directory / name).is_symlink()]
 
     # Stage only game code, configured assets and project data. Game-relative
@@ -82,7 +98,7 @@ def _stage_project(root, staging, entry, build_directory, engine, package_assets
         source = (root / relative).resolve()
         if source == root or not source.is_relative_to(root):
             raise ValueError(f"Android project paths must stay inside the project: {relative}")
-        if not source.exists():
+        if source == keystore or source.suffix.lower() in KEYSTORE_EXTENSIONS or not source.exists():
             continue
         target = game / source.relative_to(root)
         if source.is_dir():
@@ -166,7 +182,23 @@ def _stage_android_overrides(root, staging):
     shutil.copy2(manifest, overrides / manifest.name)
 
 
-def build_android(project=".", abi="arm64-v8a"):
+def _signing_credentials(keystore, signing):
+    if keystore is None or not keystore.is_file():
+        raise ValueError("Set [android.signing].keystore or DOKU2D_ANDROID_KEYSTORE "
+                         "to an existing Android upload keystore.")
+    alias = os.environ.get("DOKU2D_ANDROID_KEY_ALIAS") or signing.get("key_alias")
+    if not isinstance(alias, str) or not alias.strip() or alias.startswith("-"):
+        raise ValueError("Set [android.signing].key_alias or DOKU2D_ANDROID_KEY_ALIAS.")
+    store_password = os.environ.get(STORE_PASSWORD)
+    if not store_password and sys.stdin.isatty():
+        store_password = getpass("Android keystore password: ")
+    if not store_password:
+        raise ValueError(f"Set {STORE_PASSWORD} or enter it at the terminal prompt.")
+    return alias, {STORE_PASSWORD: store_password,
+                   KEY_PASSWORD: os.environ.get(KEY_PASSWORD) or store_password}
+
+
+def build_android(project=".", abi="arm64-v8a", *, release=False):
     if abi not in ABIS:
         raise ValueError(f"Unsupported Android ABI: {abi}")
     candidate = Path(project).resolve()
@@ -178,6 +210,13 @@ def build_android(project=".", abi="arm64-v8a"):
         settings = tomllib.load(stream)
     game = settings.get("game", {})
     android = settings.get("android", {})
+    signing = android.get("signing", {})
+    if not isinstance(signing, dict):
+        raise ValueError("[android.signing] must be a TOML table.")
+    signing_path = os.environ.get("DOKU2D_ANDROID_KEYSTORE") or signing.get("keystore")
+    if signing_path is not None and not isinstance(signing_path, str):
+        raise ValueError("[android.signing].keystore must be a file path.")
+    keystore = (root / Path(signing_path).expanduser()).resolve() if signing_path else None
     entry = (root / game.get("entry", "main.py")).resolve()
     if not entry.is_relative_to(root) or entry.suffix != ".py" or not entry.is_file():
         raise ValueError(f"Expected an entry file inside the project: {entry}")
@@ -198,6 +237,9 @@ def build_android(project=".", abi="arm64-v8a"):
     build_directory = (root / settings.get("build", {}).get("directory", "dist")).resolve()
     if build_directory == root or not build_directory.is_relative_to(root):
         raise ValueError("Android build output must be a subdirectory of the project.")
+    alias, passwords = _signing_credentials(keystore, signing) if release else ("", {})
+    variant = "release" if release else "debug"
+    extension = "aab" if release else "apk"
     output = build_directory / "android"
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="doku2d-", dir=output) as temporary:
@@ -209,7 +251,12 @@ def build_android(project=".", abi="arm64-v8a"):
         theme = settings.get("ui", {}).get("theme")
         if theme:
             resources.append(theme)
-        _stage_project(root, staging, entry.relative_to(root), build_directory, ENGINE, resources)
+        _stage_project(root, staging, entry.relative_to(root), build_directory, ENGINE, resources, keystore)
+        if release:
+            # Keep the upload key beside staging inputs and outside the runtime archive.
+            with open(staging / "release.keystore", "xb", opener=_private_file) as target:
+                with keystore.open("rb") as source:
+                    shutil.copyfileobj(source, target)
         icon = (root / settings.get("window", {}).get("icon", "assets/icon.png")).resolve()
         if not icon.is_file() or icon.suffix.lower() != ".png":
             icon = ENGINE / "assets" / "icon.png"
@@ -221,20 +268,25 @@ def build_android(project=".", abi="arm64-v8a"):
             "screenOrientation": orientation, "appVersionCode": version_code,
             "appVersionName": android.get("version_name", "0.1.0"),
         }), encoding="utf-8")
-        _run_builder(staging, abi)
-        # A failed build leaves any previous APK in place.
-        apk = output / f"{app_id}-{abi}-debug.apk"
-        (staging / "app-debug.apk").replace(apk)
-    return apk
+        _run_builder(staging, abi, variant=variant, alias=alias, passwords=passwords)
+        # A failed build leaves any previous artifact in place.
+        artifact = output / f"{app_id}-{abi}-{variant}.{extension}"
+        (staging / f"app-{variant}.{extension}").replace(artifact)
+    return artifact
+
+
+def _private_file(path, flags):
+    return os.open(path, flags, 0o600)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("variant", nargs="?", choices=("release",))
     parser.add_argument("--project", default=".", help="Project folder or doku2d.toml")
     parser.add_argument("--abi", choices=ABIS, default=ABIS[0])
     args = parser.parse_args(argv)
     try:
-        print(build_android(args.project, args.abi))
+        print(build_android(args.project, args.abi, release=args.variant == "release"))
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         parser.exit(1, f"Android build failed: {error}\n")
 
