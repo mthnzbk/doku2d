@@ -1,62 +1,29 @@
 # Doku2D
 
-![Doku2D simgesi](doku2d/assets/icon.png)
+Doku2D is a Python engine for 2D games. Register game objects with `Game`, manage level lifetime with `EntityScope` and group drawing with `Canvas`.
 
-Python ile kod odaklı 2D oyun framework'ü. Nesneler `Game` içine kaydolur,
-bölüm geçişleri `Scope` ile, çizim katmanları `Canvas` ile yönetilir.
-
-## Kurulum ve ilk proje
-
-Depoyu kullandığın Python ortamına kur:
+## Install
 
 ```sh
-python -m pip install -e .
-python -m doku2d create benim_oyunum
-cd benim_oyunum
-python -m doku2d run
+python -m pip install "doku2d>=1.0.0rc4,<2"
+doku2d create my-game
+cd my-game
+doku2d run
 ```
 
-Şablon; harita, karakter, toplama, gece-gündüz, CanvasGroup HUD ve kaydet/yükle
-özellikleriyle çalışır. Proje ayarları `doku2d.toml`, kaynaklar `assets/` içindedir.
-F5 kaydeder, F9 yükler. Nuitka derlemesi için motor deposunda `python -m pip install -e ".[build]"` ile derleme bağımlılığını kur. Oyun klasöründe:
+Use Python 3.11 or later. Move with WASD or the arrow keys. F5 saves and F9 loads.
 
-```sh
-python -m doku2d build
-```
+## Example projects
 
-`build`, Nuitka ile hedef işletim sisteminde bağımsız bir uygulama üretir.
-Windows'ta uygulama `dist/<app_id>.dist/<app_id>.exe` altında bulunur.
+Download or clone the repository and run these commands from its root.
 
-## Örnekler
+| Command | What it shows |
+|---|---|
+| `python -m examples.gallery` | The demo gallery and two UI themes |
+| `doku2d run --project examples/starter_project` | A starter game with Tiled, day and night, and saved progress |
+| `python -m examples.platform_demo` | Platform physics and animated autotiling |
+| `python -m examples.world_demo` | Tiled maps, a camera and positional audio |
 
-`python -m examples.gallery` ile örneklerin tamamını düğmelerle açabilirsin.
-Galeride Gece ve Kum temaları aynı kontroller üzerinde denenebilir.
+## Documentation
 
-| Komut | İçerik |
-| --- | --- |
-| `python -m doku2d run --project examples/starter_project` | Yeni başlangıç projesi; CanvasGroup, gece-gündüz ve kayıt. |
-| `python -m examples.gui_demo` | GUI kontrolleri. |
-| `python -m examples.collect_game` | Üstten görünüşlü toplama oyunu. |
-| `python -m examples.world_demo` | Tiled, kamera ve konumsal ses. |
-| `python -m examples.platform_demo` | Platform fiziği ve animasyonlu autotile boyama. |
-| `python -m examples.effects_demo` | Tween, zaman çizelgesi, parçacıklar ve gölgeler. |
-
-## Belgeler
-
-- [10 adımda Doku2D](doc/tutorials/README.md)
-- [Sınıflar, metotlar ve özellikler](doc/api-reference.md)
-- [Platformlar, temiz kurulum ve Nuitka](doc/build.md)
-- [1.0 sürüm adayı notları](CHANGELOG.md)
-- [Başlangıç ve çekirdek](doc/using.md)
-- [CanvasGroup, ortam rengi, kaynaklar ve kayıt](doc/runtime.md)
-- [Proje araçları ve paketleme](doc/project.md)
-- [API temizliği ve geçiş notları](doc/api.md)
-- [GUI](doc/gui.md)
-- [Diyalog ağacı ve konuşma arayüzü](doc/dialogue.md)
-- [Girdi, sprite animasyonu ve temel fizik](doc/gameplay.md)
-- [TileMap, Tiled, kamera ve ses](doc/world.md)
-- [Platform ve autotile](doc/platform.md)
-- [Efektler ve ışık](doc/effects.md)
-
-Motor kodu MIT lisanslıdır. Birlikte verilen Noto Sans, kendi OFL 1.1 lisansıyla
-dağıtılır; `doku2d/assets/fonts/OFL.txt` dosyasına bakın.
+[EN](docs/index.md) · [TR](docs/indextr.md)

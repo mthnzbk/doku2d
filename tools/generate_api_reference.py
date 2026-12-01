@@ -2,16 +2,18 @@
 import argparse
 import ast
 from collections import defaultdict
+from functools import cache
 from importlib import import_module
 import inspect
 from pathlib import Path
 import re
 import sys
 from textwrap import dedent
+from urllib.parse import unquote, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DESTINATION = ROOT/'doc'/'api-reference.md'
+DESTINATIONS = {'en': ROOT/'docs'/'api-reference.md', 'tr': ROOT/'docs'/'api-referencetr.md'}
 sys.path.insert(0, str(ROOT))
 
 
@@ -25,6 +27,13 @@ CLASS_SUMMARIES = {
     'TileCollisions': 'TileMap verisinden fizik gövdeleri üretir ve yeniler.',
     'TileMapChunk': 'Bir akış bölgesinin yerel haritasını ve ek nesnelerini taşır.',
     'TileMapStream': 'Yakın TileMap bölgelerini yükler ve uzak bölgeleri kaldırır.',
+    'DecalLayer': 'Dünya koordinatlarında ayak izi ve darbe izi tutar.',
+    'FogOfWar': 'Görünen ve keşfedilen karoları izler ve keşif sisini çizer.',
+    'LayeredNavigation': 'Aynı konumdaki ayrı yürüyüş katmanlarını geçitlerle bağlar.',
+    'ReflectionSurface': 'Seçili dünya katmanlarını yatay bir yüzeyde yansıtır.',
+    'CircleMask': 'Çizimi yerel bir dairenin içine kırpar.',
+    'PolygonMask': 'Çizimi yerel bir çokgenin içine kırpar.',
+    'TextureMask': 'Bir dokunun alfa kanalını çizim maskesi olarak kullanır.',
     'ViewCuller': 'Kamera dışında kalan çizilebilir nesneleri eler.',
     'Game': 'Oyun döngüsü, nesne kayıtları, pencere ve ortak motor servisleri.',
     'Object': 'Motorun adlandırılabilir ortak tabanı.',
@@ -84,6 +93,8 @@ CLASS_SUMMARIES = {
     'Timeline': 'Özellik anahtarları ve çağrılar için zaman çizelgesi.',
     'Tween': 'Değerleri süre boyunca değiştirir veya bir çağrı zamanlar.',
     'PropertyTweener': 'Bir Tween özelliğinin geçiş ayarları.',
+    'Path2D': 'Dünya koordinatlarında uzunluğa göre örneklenen eğri rota.',
+    'PathMotion': 'Bir nesneyi eğri rota üzerinde ilerletir.',
     'ShaderMaterial': 'Doku girdisi ve değiştirilebilir GLSL parametreleri.',
     'SpriteAtlas': 'Aynı dokuyu paylaşan isimli bölgeler.',
     'AtlasRegion': 'Bir atlas dokusu içindeki piksel dikdörtgeni.',
@@ -101,7 +112,7 @@ CLASS_SUMMARIES = {
     'TileLayer': 'TileMap içinde çizilebilir ve düzenlenebilir katman.',
     'TileSet': 'Karo dokuları, özellikleri, animasyonları ve autotile kuralları.',
     'TileCell': 'Karo kimliği, tileset ve çevirme bilgisi.',
-    'TiledParser': 'Orthogonal Tiled dosyalarını okur.',
+    'TiledParser': 'Dik açılı ve izometrik Tiled haritalarını okur.',
     'MapData': 'Ayrıştırılmış Tiled harita verisi.',
     'MapObject': 'Tiled nesne geometrisi ve özel özellikleri.',
     'LayerData': 'Ayrıştırılmış Tiled katmanı.', 'TileSetData': 'Ayrıştırılmış Tiled karo seti.',
@@ -126,7 +137,57 @@ CLASS_SUMMARIES = {
     'AudioListener': 'Konumsal sesin dinleme merkezi.',
     'AudioBus': 'Bir ses grubunun seviyesini ve mute durumunu tutar.',
     'AudioMixer': 'Oyunun ses gruplarını ve birleşik ses seviyelerini yönetir.',
+    'AudioReverbZone': 'Dinleyicinin bulunduğu alana göre bir ses grubuna yankı ekler.',
+    'SoundCue': 'Her oynatmada bir ses çeşidi ve perde çarpanı seçer.',
     'DebugOverlay': 'Debug katmanı, kare ölçümleri ve çizim sayacı.',
+    'DebugConsole': 'Oyun içinde tanılama komutları çalıştırır.',
+    'PreloadRequest': 'Arka planda istenen kaynakların yüklenme durumunu tutar.',
+    'GameTask': 'Oyun döngüsünde ilerletilen ve iptal edilebilen eş yordam.',
+    'Transition': 'Sahne geçişinin süre ve görünüm ayarları.',
+    'HingeJoint': 'İki gövdeyi bir noktadan bağlar ve isteğe bağlı açı sınırı uygular.',
+    'RopeJoint': 'Gövdelere bağlı iki nokta arasındaki en büyük mesafeyi sınırlar.',
+    'SpringJoint': 'İki bağlantı noktasını sönümlü bir yayla dinlenme mesafesine çeker.',
+    'PhysicsMaterial': 'Çarpışma yüzeyinin sürtünmesini ve sekmesini belirler.',
+    'DragData': 'Sürükleme sırasında kaynak ile hedef arasında taşınan veri.',
+    'InputHint': 'Son kullanılan giriş aygıtına uygun tuş veya düğme ipucunu gösterir.',
+    'Tree': 'Hiyerarşik öğe listesi, açma kapama ve seçim denetimi.',
+    'TreeItem': 'Bir ağaç satırının içeriği ve alt öğeleri.',
+    'DialogueWarning': 'Diyalog çözümlemesinde bulunan olası bir akış sorunu.',
+    'DialogueBox': 'Metni sırayla gösterir, yanıtları sunar ve diyalog akışını yürütür.',
+    'DialogueHistoryEntry': 'Geçmişe kaydedilen bir konuşma satırı.',
+    'DialogueGraph': 'Diyalog bölümlerini ve aralarındaki geçişleri gösterir.',
+    'DialogueAssetReference': 'Diyalogda kullanılan bir kaynak dosyasına başvuru.',
+    'DialogueCall': 'Diyalog akışında oyun koduna yapılan çağrı.',
+    'DialogueChoice': 'Oyuncuya sunulan yanıt ve ilgili geçiş bilgisi.',
+    'DialogueFormatError': 'Diyalog dosyasında sözdizimi veya çözülemeyen geçiş hatası.',
+    'DialogueInput': 'Diyalog içinde oyuncudan alınan yazılı giriş.',
+    'DialogueLine': 'Konuşmacı, metin ve satır seçenekleri.',
+    'DialogueSection': 'Bir ad altında gruplanan diyalog adımları.',
+    'DialogueTranslationReference': 'Çeviri kataloğunda çözülecek diyalog anahtarı.',
+    'DialogueTree': 'Dosyadan okunan diyalog bölümleri ve geçişleri.',
+    'DialogueHistory': 'Gösterilen konuşma satırlarının geçmişi.',
+    'SpeechBubble': 'Dünyadaki bir nesneye bağlı, çevrilebilir kısa konuşma balonu.',
+    'AssetPack': 'Paketlenmiş oyun varlıklarını okuyup açar.',
+    'DialoguePreview': 'Diyalog dosyasını oyun içinde önizler.',
+    'AndroidKeyboard': 'Android yazılım klavyesi ile metin girdisini bağlar.',
+    '_Callback': 'Tween tamamlandığında veya sırası geldiğinde bir çağrıyı yürütür.',
+    '_Interval': 'Tween sırasına bir bekleme aralığı ekler.',
+    '_Ducking': 'Bir ses grubu etkin olduğunda başka bir grubun sesini azaltır.',
+    '_Gestures': 'Dokunma hareketlerinden üretilen eylemleri ve değerleri izler.',
+    '_Vibration': 'Titreşim için yerel aygıta gönderilen parametreleri taşır.',
+    '_Wait': 'Oyun süresi veya sinyal bekleyen eş yordamı askıya alır.',
+    '_FlagList': 'Sıralı bayrak değerlerini saklayan yardımcı koleksiyon.',
+    '_Drag': 'Devam eden bir sürüklemenin durumunu taşır.',
+    '_DragDrop': 'Sürüklemenin olası hedefini ve bırakma işlemini yönetir.',
+    '_LogicalPointerEvent': 'Mantıksal ekran koordinatlarındaki işaretçi olayı.',
+    '_Editor': 'Metin alanlarının ortak düzenleme davranışı.',
+    '_Cast': 'Fizik temasını izleyen sorgu nesnelerinin tabanı.',
+    '_Joint': 'İki gövdeyi bağlayan fizik eklemlerinin ortak tabanı.',
+    '_LayeredFollower': 'Katmanlar arası geçişleri içeren rotayı izler.',
+    '_Mask': 'Çizimi belirli bir bölgeyle sınırlayan maskelerin tabanı.',
+    '_MaskPass': 'Maskeyi ara çizim yüzeyine uygulayan çizim adımı.',
+    '_Particle': 'Yaşayan bir parçacığın konumunu ve ömrünü taşır.',
+    '_MeasuredTarget': 'Çizim çağrılarının ölçüldüğü yüzeylerin ortak tabanı.',
 }
 
 MEMBER_SUMMARIES = {
@@ -190,7 +251,117 @@ PREFIXES = {'get': 'Döndürür', 'set': 'Ayarlar', 'is': 'Durumu sorgular', 'ha
             'remove': 'Kaldırır', 'apply': 'Uygular', 'reset': 'Sıfırlar', 'enable': 'Etkinleştirir',
             'disable': 'Kapatır', 'update': 'Günceller', 'on': 'Yaşam döngüsü kancası'}
 
+PROTOCOL_METHODS = {
+    '__await__': 'Değerin `await` ile beklenmesini sağlar.',
+    '__bool__': 'Nesnenin doğruluk değerini belirler.',
+    '__call__': 'Nesnenin bir fonksiyon gibi çağrılmasını sağlar.',
+    '__contains__': '`in` ile üyelik sorgular.',
+    '__delitem__': '`del nesne[anahtar]` ile öğe siler.',
+    '__enter__': '`with` bloğunda kaynak kullanımını başlatır.',
+    '__exit__': '`with` bloğu kapanınca kaynağı temizler.',
+    '__getitem__': '`nesne[anahtar]` ile öğe okur.',
+    '__iter__': '`for` döngüsünde öğeleri dolaşır.',
+    '__len__': '`len(...)` ile öğe sayısını verir.',
+    '__next__': 'Yineleyicinin sıradaki öğesini verir.',
+    '__setitem__': '`nesne[anahtar] = değer` ile öğe yazar.',
+}
+
 MEMBER_SUMMARIES.update({
+    'lighting': 'Katmana dinamik ışık uygulanmasını belirler.',
+    'y_sort': 'Aynı çizim önceliğindeki nesneleri dikey konumlarına göre sıralar.',
+    'y_sort_offset': 'Y sıralamasında kullanılan referans noktasının kaydırması.',
+    'execute': 'Tanılama konsoluna girilen komutu çalıştırır.',
+    'register': 'Bir fonksiyonu adlandırılmış bir komuta veya kayda bağlar.',
+    'console': 'Oyun içi tanılama konsolu.',
+    'peak_frame_ms': 'Kare geçmişindeki en yüksek süre, milisaniye cinsinden.',
+    'profile_ms': 'Fizik, girdi ve çizim gibi kare aşamalarının süreleri.',
+    'show_camera': 'Kamera sınırlarının tanılama çizimini açar.',
+    'show_chunks': 'TileMap bölümlerinin tanılama çizimini açar.',
+    'show_collisions': 'Fizik şekillerinin tanılama çizimini açar.',
+    'show_profile': 'Kare aşamalarının sürelerini gösterir.',
+    'show_stats': 'Kare hızı ve çizim sayaçlarını gösterir.',
+    'toggle': 'Etkin durumu tersine çevirir.',
+    'bar_color': 'Oyun alanının dışında kalan pencere boşluklarının rengi.',
+    'batching': 'Uyumlu çizimlerin tek çağrıda birleştirilmesini belirler.',
+    'culling': 'Kamera dışındaki nesnelerin çizimden çıkarılmasını belirler.',
+    'content_rect': 'Mantıksal oyun alanının pencerede kapladığı dikdörtgeni verir.',
+    'replace': 'Geçici oyun nesnelerini kaldırır ve verilen nesneleri ekler.',
+    'suspended': 'Oyun döngüsünün arka plan nedeniyle askıda olup olmadığını gösterir.',
+    'transition': 'Eski bölümden yeni bölüme yüklemeli ve geçişli bir değişim başlatır.',
+    'vsync': 'Kare sunumunu ekranın yenileme zamanıyla eşler.',
+    'window_to_screen': 'Pencere pikselini mantıksal ekran koordinatına çevirir.',
+    'binding_hint': 'Seçilen girdi aygıtında bir eyleme bağlı tuşun veya düğmenin etiketini verir.',
+    'last_device': 'Son anlamlı girdinin geldiği aygıt türü.',
+    'push_context': 'Geçici olarak etkin kalacak eylemleri seçen bir girdi kapsamı açar.',
+    'pop_context': 'Daha önce açılan girdi kapsamını kapatır.',
+    'deadzone': 'Analog girdinin hareketsiz sayıldığı eşik.',
+    'device': 'Girdinin bağlı olduğu aygıtın numarası.',
+    'locales': 'Yüklü çeviri kataloglarının dil etiketleri.',
+    'default': 'Başka bir değer verilmediğinde kullanılan değer.',
+    'done': 'İşin tamamlanıp tamamlanmadığını gösterir.',
+    'errors': 'İş sırasında karşılaşılan hatalar.',
+    'progress': 'İşin tamamlanan kısmı.',
+    'preload_async': 'Kaynakları oyun döngüsünü bekletmeden hazırlamaya başlar.',
+    'preloads_per_frame': 'Bir karede önbelleğe alınacak hazır kaynak sayısının üst sınırı.',
+    'read_bytes': 'Kaynağı dosyadan veya varlık paketinden bayt olarak okur.',
+    'root': 'Kaynak veya kayıt dosyalarının bulunduğu temel dizin.',
+    'exists': 'Belirtilen kaydın var olup olmadığını sorgular.',
+    'delete': 'Belirtilen kaydı siler.',
+    'items': 'Anahtar ve değer çiftlerini verir.',
+    'keys': 'Kayıtlı anahtarları verir.',
+    'values': 'Kayıtlı veya biçimlendirmede kullanılan değerleri verir.',
+    'cancel': 'Devam eden işi iptal eder.',
+    'new_scope': 'Geçiş sırasında oluşturulan yeni oyun bölümü.',
+    'assets': 'Projenin görselleri, sesleri ve diğer kaynakları için dizin.',
+    'catalogs': 'Çeviri kataloglarının dil etiketleri ve dosya yolları.',
+    'debug_key': 'Tanılama katmanını açıp kapatan tuş.',
+    'entry': 'Oyunun başlangıç dosyası veya diyalog bölümü.',
+    'game_options': 'Proje ayarlarından Game kurucusuna aktarılan değerler.',
+    'persist_preferences': 'Oyuncu tercihlerinin yeniden açılışta geri yüklenmesini belirler.',
+    'protect_assets': 'Derleme sırasında şifreli varlık paketi üretimini açar.',
+    'save_dir': 'Oyuncu kayıtlarının ve tercihlerin tutulduğu dizin.',
+    'secret': 'Metin girişinde yazılan karakterlerin görünümünü maskeler.',
+    'h_scrollbar': 'Yatay kaydırmayı yöneten çubuk.',
+    'v_scrollbar': 'Dikey kaydırmayı yöneten çubuk.',
+    'editable': 'Oyuncunun metin içeriğini değiştirmesine izin verir.',
+    'max_length': 'Metin girişine yazılabilecek karakter sayısının sınırı.',
+    'drag_source': 'Sürükleme başlarken yerel konumdan taşınacak veriyi üreten fonksiyon.',
+    'drop_filter': 'Bir bırakma konumu ve verisinin kabul edilip edilmeyeceğini belirleyen fonksiyon.',
+    'get_drag_data': 'Belirtilen yerel noktadan sürükleme başlarsa taşınacak veriyi verir.',
+    'can_drop_data': 'Bırakılacak verinin yerel konumda kabul edilip edilmediğini sorgular.',
+    'drop_data': 'Kabul edilen bırakma verisini hedefte işler.',
+    'selected_indices': 'Seçili liste öğelerinin indisleri.',
+    'current_tab': 'Etkin sekmenin numarası.',
+    'keyboard_captured': 'Klavyenin odaktaki bir arayüz kontrolü tarafından kullanılıp kullanılmadığını gösterir.',
+    'save_profile': 'Kare ölçümlerini bir profil dosyasına yazar.',
+    'spawn': 'Eş yordamı oyun döngüsünde çalıştırmaya başlar.',
+    'wait': 'Eş yordamı verilen süre geçene kadar bekletir.',
+    'wait_signal': 'Eş yordamı sinyalin bir sonraki yayınına kadar bekletir.',
+    'suspending': 'Oyun askıya alınırken gönderilir.',
+    'resumed': 'Oyun askıdan döndüğünde gönderilir.',
+    'time_scale': 'Oyun saatinin çalışma hızını çarpar.',
+    'safe_area': 'Arayüzün güvenle yerleştirilebileceği mantıksal ekran dikdörtgeni.',
+    'suspend_on_focus_loss': 'Odak kaybında oyun döngüsünün askıya alınıp alınmayacağını belirler.',
+    'pixel_snap': 'Çizim konumlarını piksel sınırlarına hizalar.',
+    'bind_gesture': 'Bir dokunma hareketini adlandırılmış giriş eylemine bağlar.',
+    'gesture_value': 'Bir eyleme bağlı son dokunma hareketinin değerini verir.',
+    'vibrate': 'Belirtilen aygıtta kısa titreşim başlatır.',
+    'vibration_enabled': 'Titreşim isteklerinin uygulanmasını belirler.',
+    'edge_mode': 'Dokunun kenar bölümlerinin gerilme veya döşenme biçimi.',
+    'occlusion_mask': 'Konumsal sesi engelleyebilecek fizik katmanlarını seçer.',
+    'occluded_gain': 'Dinleyiciyle kaynak arasına engel girdiğindeki ses çarpanı.',
+    'loop_region': 'Ses içindeki tekrar başlangıcı ve bitişi.',
+    'voice_limit': 'Bir grubun aynı anda oynatabileceği ses sayısı.',
+    'priority': 'Eş zamanlı işlemlerin sıralanmasında kullanılan öncelik.',
+    'crossfade_music': 'Çıkan müziğin sesini azaltırken gelen müziğin sesini artırır.',
+    'set_physics_material': 'Adlandırılmış bir fizik malzemesini haritada kullanılmak üzere kaydeder.',
+    'register_object': 'Tiled nesne türünü oyun nesnesi üreten bir fonksiyona bağlar.',
+    'visible_cells': 'Keşif sisinde bu anda görünür olan hücreler.',
+    'seen_cells': 'Keşif sisinde daha önce görülmüş hücreler.',
+    'orientation': 'TileMap hücrelerinin dik açılı veya izometrik yerleşimi.',
+    'stamp': 'Dünya koordinatlarında süreli bir görsel iz bırakır.',
+    'heading': 'Rota üzerindeki mesafede hareket yönünün açısını verir.',
+    'physics_material': 'Yüzeyin sürtünme ve sekme ayarları.',
     'ambient': 'Katmanın ortam ışığından etkilenmesini belirler.',
     'order': 'Katmanların çizim sırasını belirler.',
     'parallax': 'Kamera hareketinin katmana uygulanan oranıdır.',
@@ -319,7 +490,8 @@ MEMBER_SUMMARIES.update({
 
 def signature(value):
     try:
-        return str(inspect.signature(value))
+        text = str(inspect.signature(value))
+        return re.sub(r'<object object at 0x[0-9a-fA-F]+>', '<sentinel>', text)
     except (TypeError, ValueError):
         doc = inspect.getdoc(value) or ''
         first = doc.splitlines()[0] if doc else ''
@@ -338,20 +510,65 @@ def first_doc(value):
     return line
 
 
-def detail(name, value, kind):
+ENGLISH_SUMMARIES = {
+    'Game': 'Owns the game loop, registered objects, window and shared services.',
+    'Entity': 'A game object with a transform, lifecycle and drawing layer.',
+    'EntityScope': 'Keeps a level’s objects, tasks and connections together.',
+    'Resources': 'Resolves project asset paths and caches loaded resources.',
+    'TileMap': 'Loads and edits tile layers and converts cells to world coordinates.',
+    'TiledParser': 'Reads orthogonal and isometric Tiled maps.',
+    'TileSet': 'Holds tile artwork, collision data, animations and autotile rules.',
+    'TileLayer': 'An editable drawing layer inside a TileMap.',
+    'Camera': 'Controls which part of the world appears on screen.',
+    'ShaderMaterial': 'Applies a GLSL shader and its parameters to a drawing.',
+    'AnimatedSprite': 'Plays frames from a texture or an atlas.',
+    'Input': 'Maps keyboard, mouse, controller and touch data to named actions.',
+    'AudioPlayer': 'Plays a sound effect or a streamed music track.',
+    'PositionalAudio': 'Pans sound and changes its gain based on distance.',
+    'PhysicsWorld': 'Steps the simulation and answers collision queries.',
+    'Box shape': 'A rectangular collision shape.',
+    'Box': 'Arranges controls vertically or horizontally.',
+    'Control': 'The shared base for focus, sizing, input and drawing in the GUI.',
+    'ProjectConfig': 'Reads doku2d.toml and resolves paths relative to the project.',
+    'find_world_path': 'Return waypoints in world coordinates.',
+    'set_cell': 'Set the tile at a cell coordinate.',
+    'world_to_map': 'Convert a world point to a tile cell.',
+    'map_to_world': 'Return the world position at the center of a cell.',
+    'physics_fps': 'Fixed physics steps per second.',
+    'fps_limit': 'Maximum frame rate. Zero removes the cap.',
+    'collision_layer': 'Bitmask describing this body’s collision groups.',
+    'collision_mask': 'Bitmask selecting the collision groups to interact with.',
+    'pressed': 'Emitted when the button is activated.',
+    'value_changed': 'Emitted when the current value changes.',
+}
+
+
+def detail(name, value, kind, *, english=False):
+    if english:
+        if name in ENGLISH_SUMMARIES:
+            return ENGLISH_SUMMARIES[name]
+        source = value.fget if isinstance(value, property) else value
+        if source is not None and (doc := first_doc(source)):
+            return doc
+        words = name.strip('_').replace('_', ' ')
+        if kind == 'signal':
+            return f'Emitted on the {words} event.'
+        if kind == 'property':
+            return f'The current {words} value.'
+        return words.capitalize() + '.'
     if name in MEMBER_SUMMARIES:
         return MEMBER_SUMMARIES[name]
-    doc = first_doc(value.fget if isinstance(value, property) else value)
-    if doc:
-        return doc
+    if name in PROTOCOL_METHODS:
+        return PROTOCOL_METHODS[name]
     if kind == 'Sinyal':
         return f'`{name}` olayı gerçekleştiğinde gönderilir.'
     head, _, rest = name.partition('_')
     if kind == 'Metot' and head in PREFIXES:
-        return f'{PREFIXES[head]}: `{rest or name}`.'
+        return f'`{rest or name}` · {PREFIXES[head]}.'
     return f'`{name}` {"ayarı" if kind == "Özellik" else "işlemi"}.'
 
 
+@cache
 def stored_attributes(cls):
     if not cls.__module__.startswith('doku2d.'):
         return set()
@@ -365,11 +582,56 @@ def stored_attributes(cls):
     return result
 
 
-def reference():
+def attributes(cls):
+    return set(cls.__dict__.get('__annotations__', {})) | stored_attributes(cls)
+
+
+def public_member(name):
+    return not name.startswith('_') or name in PROTOCOL_METHODS
+
+
+def anchor(heading):
+    return re.sub(r'[^\w -]', '', heading.lower()).replace(' ', '-')
+
+
+def class_heading(name, group, *, english):
+    if name == 'Box':
+        if english:
+            return 'Box (physics)' if group == 'physics' else 'Box (layout)'
+        return 'Box (fizik)' if group == 'physics' else 'Box (yerleşim)'
+    return name
+
+
+def class_members(cls, headings):
+    definitions = dict(cls.__dict__)
+    fields = attributes(cls)
+    seen = set(definitions) | fields
+    inherited = defaultdict(list)
+    for base in cls.__mro__[1:]:
+        base_fields = attributes(base)
+        for name in sorted((base.__dict__.keys() | base_fields) - seen):
+            if not public_member(name):
+                continue
+            seen.add(name)
+            if base in headings:
+                inherited[base].append(name)
+            else:
+                if name in base.__dict__:
+                    definitions[name] = base.__dict__[name]
+                if name in base_fields:
+                    fields.add(name)
+    return definitions, fields, inherited
+
+
+def reference(language='tr'):
     import doku2d
+    from doku2d.android.build_android import build_android
+    from doku2d.android.run_android import run_android
     from doku2d.cli import build_atlas, build_project, create_project, run_project
     from doku2d.core.console import DebugConsole
     from doku2d.core.debug import DebugOverlay
+    from doku2d.core.tasks import GameTask
+    from doku2d.dialogue.tree import DialogueAssetReference, DialogueTranslationReference
     from doku2d.gui.effects import CharacterEffect
     from doku2d.gui.runtime import UI
     from doku2d.physics.physical import PhysicsBody
@@ -380,7 +642,8 @@ def reference():
         value = getattr(doku2d, name)
         if inspect.isclass(value):
             exports[value].append(name)
-    for value in (DebugOverlay, DebugConsole, CharacterEffect, UI, PhysicsBody, LayerData, TileSetData):
+    for value in (DebugOverlay, DebugConsole, GameTask, CharacterEffect, UI, PhysicsBody, LayerData,
+                  TileSetData, DialogueAssetReference, DialogueTranslationReference):
         if value not in exports:
             exports[value].append(value.__name__)
 
@@ -408,15 +671,49 @@ def reference():
     for value, names in (exports | internal).items():
         names.sort(key=lambda n: (n != value.__name__, n))
         by_section[section(value)].append((names, value))
-    groups = {'core': 'Oyun, kaynaklar, girdi ve ayarlar', 'config': 'Proje ayarları',
+    english = language == 'en'
+    groups = {'core': 'Game, resources, input and settings', 'config': 'Project settings',
+              'rendering': 'Graphics, TileMap and camera', 'animation': 'Animation',
+              'physics': 'Physics and navigation', 'audio': 'Audio', 'gui': 'GUI', 'dialogue': 'Dialogue',
+              'sfml': 'SFML types', 'internal': 'Internal engine classes'} if english else {
+              'core': 'Oyun, kaynaklar, girdi ve ayarlar', 'config': 'Proje ayarları',
               'rendering': 'Çizim, TileMap ve kamera', 'animation': 'Animasyon',
               'physics': 'Fizik ve NPC', 'audio': 'Ses', 'gui': 'Arayüz', 'dialogue': 'Diyalog',
               'sfml': 'SFML türleri',
               'internal': 'Motorun iç sınıfları'}
-    rows = ['# Doku2D API başvurusu', '', '<!-- Generated by tools/generate_api_reference.py -->', '',
+    headings = {cls: class_heading(names[0], group, english=english) for group, entries in by_section.items()
+                for names, cls in entries}
+    anchors = {cls: anchor(heading) for cls, heading in headings.items()}
+    if len(set(anchors.values())) != len(anchors):
+        raise ValueError('API reference class headings need distinct anchors')
+
+    def class_link(cls, label=None):
+        return f'[{label or headings[cls]}](#{anchors[cls]})'
+
+    title = 'Doku2D API reference' if english else 'Doku2D API başvurusu'
+    index_title = 'Class index' if english else 'Sınıf dizini'
+    module_title = 'Module functions' if english else 'Modül işlevleri'
+    language_links = ('[TR](api-referencetr.md) · [Documentation](index.md)' if english
+                      else '[EN](api-reference.md) · [Belge dizini](indextr.md)')
+    rows = [f'# {title}', '', language_links, '', '<!-- Generated by tools/generate_api_reference.py -->', '',
+            f'## {index_title}', '']
+    for group, title in groups.items():
+        links = [(headings[cls], class_link(cls)) for names, cls in by_section.get(group, ())]
+        links += [(alias, class_link(cls, alias)) for names, cls in by_section.get(group, ()) for alias in names[1:]]
+        if links:
+            rows.append(f'- **{title}** · ' + ' · '.join(link for _, link in sorted(links, key=lambda item: item[0].casefold())))
+    rows += [f'- [{module_title}](#{anchor(module_title)})', '']
+    if english:
+        rows += [f'{len(exports)} public or returned types and {len(internal)} internal classes.',
+                 'Each class lists constructors and public members. Inherited members link to the class that defines them.',
+                 'Internal classes are implementation details.', '']
+    else:
+        rows += [
             f'{len(exports)} genel sınıf veya dönüş türü ve {len(internal)} iç sınıf listelenir.',
-            'Alt sınıflar üst sınıfların üyelerini miras alır. Motorun iç sınıfları uygulama ayrıntısıdır.',
-            'Kurucular ve alt çizgiyle başlamayan üyeler gösterilir.', '']
+            'Kurucular ve açık üyeler gösterilir. Kalıtılan üyelerin açıklaması onları tanımlayan sınıftadır.',
+            'Motorun iç sınıfları uygulama ayrıntısıdır.', '']
+    labels = {'Sinyal': 'Signal', 'Metot': 'Method', 'Özellik': 'Property',
+              'Özellik (salt okunur)': 'Property (read-only)'}
     for group, title in groups.items():
         if group not in by_section:
             continue
@@ -427,67 +724,114 @@ def reference():
             where = ''
             if source:
                 line = inspect.getsourcelines(cls)[1]
-                where = f' [Kaynak](../{Path(source).resolve().relative_to(ROOT).as_posix()}#L{line})'
+                where = f' [{"Source" if english else "Kaynak"}](../{Path(source).resolve().relative_to(ROOT).as_posix()}#L{line})'
             summary_key = 'Box shape' if name == 'Box' and group == 'physics' else cls.__name__
-            desc = CLASS_SUMMARIES.get(summary_key) or first_doc(cls) or f'{name} motor türü.'
-            heading = f'{name} ({"fizik" if group == "physics" else "yerleşim"})' if name == 'Box' else name
-            rows += [f'### {heading}', '', desc + where, '', f'Kurucu: `{name}{clean(signature(cls))}`.', '']
-            bases = [base.__name__ for base in cls.__bases__ if base is not object]
+            summaries = ENGLISH_SUMMARIES if english else CLASS_SUMMARIES
+            desc = summaries.get(summary_key)
+            if not desc:
+                desc = (first_doc(cls) or f'{name} engine type.') if english else f'{name} motor türü.'
+            heading = headings[cls]
+            rows += [f'### {heading}', '', desc + where, '',
+                     f'{"Constructor" if english else "Kurucu"}: `{name}{clean(signature(cls))}`.', '']
+            bases = [class_link(base) if base in anchors else f'`{base.__name__}`'
+                     for base in cls.__bases__ if base is not object]
             if bases:
-                rows += ['Üst tür: ' + ', '.join(f'`{base}`' for base in bases) + '.', '']
+                rows += [('Base type: ' if english else 'Üst tür: ') + ', '.join(bases) + '.', '']
             if len(names) > 1:
-                rows += ['Eş ad: ' + ', '.join(f'`{alias}`' for alias in names[1:]) + '.', '']
+                rows += [('Alias: ' if english else 'Eş ad: ') + ', '.join(f'`{alias}`' for alias in names[1:]) + '.', '']
             members, constants = [], []
-            definitions = dict(cls.__dict__)
-            annotations = set(definitions.get('__annotations__', {})) | stored_attributes(cls)
-            for base in cls.__mro__[1:]:
-                if base.__module__.startswith('doku2d.') and base not in exports:
-                    for member, value in base.__dict__.items():
-                        definitions.setdefault(member, value)
-                    annotations.update(base.__dict__.get('__annotations__', {}))
-                    annotations.update(stored_attributes(base))
+            definitions, annotations, inherited = class_members(cls, headings)
             for member in sorted(set(definitions) | annotations):
-                if member.startswith('_'):
+                if not public_member(member):
                     continue
                 value = definitions.get(member)
                 if isinstance(value, doku2d.Signal):
                     kind, display = 'Sinyal', member
-                elif isinstance(value, property) or inspect.isgetsetdescriptor(value) or member in annotations:
+                elif isinstance(value, property) or inspect.isgetsetdescriptor(value) or inspect.ismemberdescriptor(value) or member in annotations:
                     kind, display = 'Özellik', member
                     if isinstance(value, property) and value.fset is None:
                         kind += ' (salt okunur)'
                 elif callable(value) or isinstance(value, (classmethod, staticmethod)):
                     kind, display = 'Metot', member + signature(getattr(cls, member))
-                elif value is not None:
+                elif member in definitions:
                     constants.append(member)
                     continue
                 else:
                     continue
-                members.append((display, kind, detail(member, value, kind.split(' (')[0])))
+                description_kind = labels[kind].split(' (')[0].lower() if english else kind.split(' (')[0]
+                members.append((display, labels[kind] if english else kind,
+                                detail(member, value, description_kind, english=english)))
             if members:
-                rows += ['| Üye | Tür | Kısa bilgi |', '|---|---|---|']
+                rows += ['| Member | Type | Summary |' if english else '| Üye | Tür | Kısa bilgi |', '|---|---|---|']
                 rows += [f'| `{clean(display)}` | {kind} | {clean(desc)} |' for display, kind, desc in members]
                 rows.append('')
             if constants:
-                rows += ['Sabitler ve öntanımlar: ' + ', '.join(f'`{value}`' for value in constants) + '.', '']
-    rows += ['## Modül işlevleri', '']
-    for func in (doku2d.tr, doku2d.analyze_dialogue, create_project, run_project, build_project, build_atlas):
-        rows += [f'- `{func.__module__}.{func.__name__}{signature(func)}`. ' +
-                 (first_doc(func) or {'create_project': 'Boş dizinde başlangıç projesi oluşturur.',
-                                      'run_project': 'Projenin giriş dosyasını çalıştırır.'}.get(func.__name__, '')), '']
+                rows += [('Constants and defaults: ' if english else 'Sabitler ve öntanımlar: ') +
+                         ', '.join(f'`{value}`' for value in constants) + '.', '']
+            if inherited:
+                rows += ['Inherited members' if english else 'Kalıtılan üyeler', '']
+                for base, names in inherited.items():
+                    rows.append(f'- {class_link(base)} · ' + ', '.join(f'`{member}`' for member in names))
+                rows.append('')
+    rows += [f'## {module_title}', '']
+    public_functions = [getattr(doku2d, name) for name in doku2d.__all__ if inspect.isroutine(getattr(doku2d, name))]
+    for func in (*public_functions, create_project, run_project, build_project, build_atlas, build_android, run_android):
+        description = {'tr': 'Metni oyunun etkin dilinde çözülmek üzere işaretler.',
+                                         'analyze_dialogue': 'Ulaşılamayan bölümleri ve tüm yanıtları kapatabilen durumları bulur.',
+                                         'create_project': 'Boş dizinde başlangıç projesi oluşturur.',
+                                         'run_project': 'Projenin giriş dosyasını çalıştırır.',
+                                         'build_project': 'Projeyi Nuitka ile bağımsız bir masaüstü uygulamasına derler.',
+                                         'build_atlas': 'PNG dosyalarını ortak atlas görseline ve JSON tanımına yerleştirir.',
+                                         'build_android': 'Android test APK’sı veya imzalı AAB üretir.',
+                                         'run_android': 'Android oyununu derler, cihaza kurar ve açar.'}.get(func.__name__, '')
+        if english:
+            description = first_doc(func) or {'create_project': 'Create a starter in an empty directory.',
+                                             'run_project': 'Run the project entry point.',
+                                             'build_android': 'Build a debug APK or signed release AAB.',
+                                             'run_android': 'Build, install and launch on an Android device.'}.get(func.__name__, '')
+        rows += [f'- `{func.__module__}.{func.__name__}{signature(func)}`. {description}'.rstrip(), '']
     return '\n'.join(rows).rstrip() + '\n'
+
+
+def check_documentation_links():
+    @cache
+    def markdown(path):
+        return re.sub(r'(?ms)^\s*```[^\n]*\n.*?^\s*```[^\n]*$', '', path.read_text(encoding='utf-8'))
+
+    files = [*(ROOT/name for name in ('README.md', 'READMEtr.md', 'CHANGELOG.md', 'CHANGELOGtr.md')),
+             *sorted((ROOT/'docs').rglob('*.md')),
+             *sorted((ROOT/'doku2d'/'cli'/'template').glob('README*.md')),
+             *sorted((ROOT/'examples'/'starter_project').glob('README*.md'))]
+    errors = []
+    for source in files:
+        for link in re.findall(r'\[[^\]\n]+\]\(([^)\s]+)\)', markdown(source)):
+            parsed = urlsplit(link)
+            if parsed.scheme or parsed.netloc:
+                continue
+            target = (source.parent / unquote(parsed.path)).resolve() if parsed.path else source
+            if not target.exists():
+                errors.append(f'{source.relative_to(ROOT)}: missing {link}')
+            elif parsed.fragment and target.suffix == '.md':
+                headings = re.findall(r'^#{1,6} (.+)$', markdown(target), re.MULTILINE)
+                if unquote(parsed.fragment) not in {anchor(heading) for heading in headings}:
+                    errors.append(f'{source.relative_to(ROOT)}: missing heading {link}')
+    if errors:
+        raise SystemExit('\n'.join(errors))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
-    rendered = reference()
+    for language, destination in DESTINATIONS.items():
+        rendered = reference(language)
+        if args.check:
+            if not destination.is_file() or rendered != destination.read_text(encoding='utf-8'):
+                raise SystemExit(f'{destination.name} is stale. Run tools/generate_api_reference.py.')
+        else:
+            destination.write_text(rendered, encoding='utf-8')
     if args.check:
-        if not DESTINATION.is_file() or rendered != DESTINATION.read_text(encoding='utf-8'):
-            raise SystemExit('API reference is stale. Run tools/generate_api_reference.py.')
-    else:
-        DESTINATION.write_text(rendered, encoding='utf-8')
+        check_documentation_links()
 
 
 if __name__ == '__main__':

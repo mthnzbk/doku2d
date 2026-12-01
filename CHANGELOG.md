@@ -1,75 +1,54 @@
-# Sürüm notları
+# Changelog
+
+[TR](CHANGELOGtr.md)
+
+## Unreleased
+
+- Documented the generated `doku2d.toml` and `pyproject.toml` settings with inline comments. Optional settings are available as commented examples.
+- Added a clickable class index, inherited-member links and Android build and run functions to the API reference.
+- Split the root README and module guides into English and Turkish. Moved public documentation to `docs/`.
+- Replaced the old tutorial series with 11 paired lessons using one game and shared Python checkpoints. The final lessons cover Windows, Linux, Android APKs and signed AABs.
+- Generate both API references from the same inventory and check their freshness and local documentation links in CI.
+- Removed stale prototype guidance and documented `EntityScope`, `Path2D` and `ShaderMaterial` as current APIs.
+- Added a Turkish starter README. Removed redundant `.gitkeep` files and copy exceptions for obsolete template files.
+- Verified the course with a clean RC4 installation, standalone Windows and Linux executables, an Android emulator APK and a signed Android AAB.
 
 ## 1.0.0rc4
 
-- 1.0 özellik kapsamı donduruldu. Kararlı sürüme kadar hata düzeltmeleri,
-  uyumluluk, doğrulama ve belge güncellemeleri alınacak.
-- Android release derlemesi imzalı AAB üretir. Masaüstü ve Android paketleri,
-  proje ayarıyla her varlığı ayrı anahtarla şifrelenmiş `.dpk` içinde taşıyabilir.
-  GitHub doğrulaması açık varlıkları ve geçici anahtar dosyalarını denetler.
-- F3 kare geçmişi, asenkron oyun görevleri, bölüm kaynak önbelleği ve HUD'dan
-  bağımsız dünya hızı eklendi. Masaüstü ve Android arka plan geçişlerinde
-  takılı girişleri temizler.
-- Dokunma jestleri, Android güvenli ekran kenarları, kumanda ipucu simgeleri
-  ve desteklenen cihazlarda titreşim eklendi.
-- TileMap değişen çarpışma parçalarını yeniler. İzometrik haritalar, Tiled
-  işaretçilerinden nesne üretimi, katmanlı yol bulma, görüş alanı, keşif sisi,
-  fizik malzemeleri ve fizik bağlantıları eklendi.
-- Eğri rotalar, çizim maskeleri, yüzey yansımaları, yüzey izleri, piksel
-  hizalama ve dokuz dilimli çerçevelerde desenli kenar tekrarı eklendi.
-- Ses varyasyonları, yankı bölgeleri, engel arkasında ses azaltma, ses
-  önceliği, müzik döngü aralıkları ve parçalar arası geçiş eklendi.
+- Froze the 1.0 feature set and limited changes before stable to fixes, compatibility, verification and documentation.
+- Added signed Android AAB builds and optional per-asset encryption in desktop and Android `.dpk` packages. CI checks for loose assets and temporary key files.
+- Added F3 frame history, game tasks, scoped resource caching, independent world time and safe focus suspension and resumption.
+- Added touch gestures, Android gesture-safe edges, binding icons and vibration on supporting hardware.
+- Added regional TileMap collision updates, isometric maps, Tiled object factories, layered navigation, fog, physics materials and constraints.
+- Added curved paths, drawing masks, reflections, decals, pixel alignment and patterned edges in nine-slice frames.
+- Added sound variants, reverb zones, occlusion, voice priority, loop ranges and crossfades.
 
 ## 1.0.0rc3
 
-- `doku2d build android` ARM64 telefonlar ve x86-64 emülatörler için
-  APK paketi oluşturuyor. Bağımsız derleme betiği Windows’ta WSL2’yi,
-  x86-64 Linux’ta yerel araçları ve macOS’ta Docker’ı kullanıyor.
-- Android derlemesi proje içinde düzenlenebilir manifest ve kaynak
-  dosyaları oluşturuyor. Sonraki derlemeler bu değişiklikleri kullanıyor.
-- `doku2d run android` cihazı seçip APK’yı kuruyor, oyunu açıyor ve
-  uygulama günlüklerini terminale aktarıyor.
-- `LineEdit` ve `TextEdit` Android sistem klavyesini kullanıyor.
-  Klavye açıkken oyun görüntüsü kalan alana sığıyor.
-- Yeni projeler varsayılan Doku2D pencere ve uygulama ikonuyla geliyor.
-  Projeye özel pencere ikonu ve Windows uygulama ikonu destekleniyor.
+- Added ARM64 and x86-64 debug APK builds. Build hosts use WSL2 on Windows, native tools on x86-64 Linux or Docker on macOS.
+- Generated editable Android manifest and resource overrides. Later builds reuse project changes.
+- Added `doku2d run android` to select a device, install the APK, launch the game and follow logs.
+- Connected `LineEdit` and `TextEdit` to the Android keyboard and resized game content around it.
+- Added default Doku2D project icons and support for project window and Windows executable icons.
 
 ## 1.0.0rc2
 
-- Diyalog dosyaları, koşullu ve süreli seçimler, oyuncu girişi, ortak alt
-  konuşmalar, kayıt ve konuşma geçmişi. Yerelleştirme, portreler, ses,
-  metin efektleri ve karaktere bağlı konuşma balonları.
-- Diyalog önizlemesi, tıklanabilir dal haritası, otomatik yenileme ve
-  dosya satırını gösteren akış, varlık ve çeviri uyarıları.
-- Tree, arayüz genelinde sürükle-bırak, girdi bağlamları, tuş atama ve
-  gamepad ipuçları. Otomatik ses kısma ve F3 üzerinden geliştirici konsolu.
-- Arka planda varlık yükleme ve bölüm geçişleri. Canvas Y sıralaması,
-  hareket interpolasyonu, yönlü animasyon ve animasyon işaretleri.
-- Parçalı TileMap yükleme, parçalar arası NPC navigasyonu, şekil
-  taramaları, zıplama yardım ayarları ve yeni örnek galeri ekranları.
-- `Scripts/doku2d` başlatıcısı ve PNG klasörlerinden sprite atlası
-  üreten `doku2d atlas` komutu.
-- Shader desteği olmayan Windows grafik ortamlarında başlangıç oyunu
-  açılıyor. Ortam rengi ve CanvasGroup saydamlığı temel çizimle çalışıyor.
+- Added dialogue files with conditional and timed choices, player input, shared conversations, checkpoints and history. Dialogue supports translation, portraits, voices, text effects and speech bubbles.
+- Added a dialogue preview with a branch map, automatic refresh and source-linked warnings.
+- Added Tree, GUI drag and drop, input contexts, binding capture, controller hints, audio ducking and the developer console.
+- Added background loading, level transitions, Canvas Y-sorting, physics interpolation, directional animation and frame markers.
+- Added streamed maps, navigation across regions, shape casts, jump assists and gallery screens.
+- Added the `Scripts/doku2d` launcher and `doku2d atlas` to pack PNGs into atlases.
+- Enabled basic starter drawing on Windows graphics environments without shader support.
 
 ## 1.0.0rc1
 
-- Oyun döngüsü, `Entity`, katmanlı `Canvas`, bölüm kapsamları, sinyaller,
-  girdi eşleme, kayıt/yükleme ve ayar API'leri.
-- Tiled içe aktarma, katmanlı TileMap, animasyonlu autotile, grid üzerinden
-  yol bulma ve `NavigationAgent` ile NPC yol takibi.
-- Pymunk tabanlı fizik, karakter hareketi, tek yönlü platformlar, alanlar
-  ve ışın sorguları.
-- Sprite ve atlas animasyonu, sprite batching, görünürlük elemesi ve ekran
-  giriş/çıkış bildirimleri. Gölge, parçacık, shader materyali, CanvasGroup
-  ve gece-gündüz için ortam rengi.
-- Boyutlandırılabilir UI, tema ve yerelleştirme, metin ve liste kontrolleri,
-  kamera, konumsal ses ve geliştiricinin değiştirebildiği F3 paneli.
-- `doku2d create`, `run` ve Nuitka tabanlı `build`. Şablon oyunda kayıt
-  yüklenirken yeniden eklenen nesneler artık bölümleriyle birlikte temizleniyor.
-- On adımlı eğitim, sınıf başvurusu ve temiz kurulumdan bağımsız uygulamaya
-  kadar otomatik sürüm doğrulaması.
+- Added the game loop, `Entity`, `Canvas`, scopes, signals, action bindings, save slots and settings.
+- Added Tiled imports, TileMap layers, animated autotiling, grid routes and NPC path following.
+- Added Pymunk-based physics, character motion, one-way platforms, areas and ray queries.
+- Added sprite and atlas animation, batching, culling, visibility signals, lights, particles, materials, groups and ambient tints.
+- Added resizable GUI, themes, localization, text and list controls, camera, positional sound and F3 debugging.
+- Added `doku2d create`, `run` and desktop `build`, and fixed the starter's scope cleanup on load.
+- Added tutorials, an API reference and release verification for wheel installation and desktop executables.
 
-Belgelendirilmiş Windows ve Linux kapsamı, macOS durumu ve bağımlılıklar
-[platform rehberinde](doc/build.md). 1.0 sonrası genel API kapsamı
-[uyumluluk notlarında](doc/api.md).
+[Platform support](docs/build.md) · [1.x compatibility](docs/api.md)

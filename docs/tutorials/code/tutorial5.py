@@ -1,0 +1,75 @@
+"""Lights in the Grove, a Doku2D tutorial checkpoint."""
+
+import argparse
+from pathlib import Path
+
+from doku2d import Game, CharacterBody, Area, Entity, Label
+
+
+PROJECT = Path(__file__).with_name('doku2d.toml')
+SPAWN = (120, 180)
+
+LIGHTS = ((250, 180), (460, 190), (470, 430))
+
+
+class Player(CharacterBody):
+    """The player sprite and its movement."""
+
+    def physics_update(self, dt):
+        self.velocity = self.input.get_vector() * 180
+        self.move_and_slide()
+
+
+class Light(Area):
+    def __init__(self, position, collected):
+        super().__init__(position=position, radius=14, color=(255, 220, 110))
+        self.collected = collected
+        self.taken = False
+        self.z_index = 2
+
+    def on_ready(self):
+        self.body_entered.connect(self.collect)
+
+    def collect(self, body):
+        if isinstance(body, Player) and not self.taken:
+            self.taken = True
+            self.collected(self)
+            self.destroy()
+
+
+class Grove(Entity):
+    def on_ready(self):
+        self.score = 0
+        self.lights = []
+        self.game.add(self.game.resources.load_map('res://level.tmj', collisions=True))
+        self.player = self.game.add(Player(position=SPAWN, size=(20, 24), color=(102, 210, 200)))
+        self.make_lights(LIGHTS)
+        self.status = self.game.add(Label(text=''))
+        self.status.position = (24, 20)
+        self.status.size = (400, 38)
+
+        self.update_status()
+
+    def collect_light(self, light):
+        self.lights.remove(light)
+        self.score += 1
+        self.update_status()
+
+    def update_status(self):
+        self.status.text = f'Lights: {self.score} / {len(LIGHTS)}'
+
+    def make_lights(self, positions):
+        for position in positions:
+            self.lights.append(self.game.add(Light(position, self.collect_light)))
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--frames', type=int)
+    options = parser.parse_args()
+    game = Game.from_project(PROJECT)
+    game.add(Grove())
+    game.run(max_frames=options.frames)
+
+
+if __name__ == '__main__':
+    main()

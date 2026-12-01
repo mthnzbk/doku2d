@@ -38,7 +38,7 @@ jobs:
           version: '26.0.3'
       - name: Verify installed wheel
         run: python tools/release_check.py --tests
-      - name: Verify API reference
+      - name: Verify bilingual API references and documentation links
         if: matrix.python == '3.13'
         run: |
           python -m pip install -e .
