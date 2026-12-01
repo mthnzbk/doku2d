@@ -430,7 +430,9 @@ class TileLayer(Entity):
         color = Color(*self.tint[:3],round(self.tint[3]*self.opacity))
         points = self._chunks.get(key,{})
         frames = {}
+        animated_cells = {}
         regions = {}
+        time = owner._animation_time
         iso = owner.orientation == 'isometric'
         ordered = points.items() if packed else sorted(
             points.items(), key=lambda item: (sum(item[0]) if iso else item[0][1],
@@ -442,9 +444,9 @@ class TileLayer(Entity):
             tileset = owner.tilesets[cell.tileset]
             frame_key = cell.tileset, cell.tile_id
             if frame_key not in regions:
-                regions[frame_key] = tileset.region(cell.tile_id, owner._time)
+                regions[frame_key] = tileset.region(cell.tile_id, time)
                 if tileset.tiles.get(cell.tile_id, {}).get('animation'):
-                    frames[frame_key] = tileset.animation_frame(cell.tile_id, owner._time)
+                    frames[frame_key] = tileset.animation_frame(cell.tile_id, time)
             texture,region = regions[frame_key]
             offset = tileset.offset
             base_x, base_y = owner._grid_local(x, y)
@@ -453,13 +455,15 @@ class TileLayer(Entity):
             if packed:
                 for j, vertex in enumerate(vertices):
                     mesh[6*i+j] = vertex
+                if frame_key in frames:
+                    animated_cells.setdefault(frame_key, []).append((6*i, rect, cell))
             else:
                 runs = rows.setdefault(x+y if iso else y,[])
                 if not runs or runs[-1][0] is not texture:
                     runs.append((texture,VertexArray(PrimitiveType.TRIANGLES)))
                 for vertex in vertices:
                     runs[-1][1].append(vertex)
-        self._meshes[key] = (rows, frames)
+        self._meshes[key] = (rows, frames, animated_cells)
         return rows
 
     def _view_bounds(self,target,transform):
@@ -514,17 +518,30 @@ class TileLayer(Entity):
                   and tilesets[0].texture is not None and not tilesets[0]._images
                   and not tilesets[0]._image_paths and not any(tilesets[0].offset))
         frame_cache = {}
+        time = owner._animation_time
         debug = self.game.debug if self.game and self.game.debug.visible else None
         for key in sorted(keys, key=lambda key: -key[0] if reverse_x else key[0]):
             mesh = self._meshes.get(key)
             if mesh is not None:
-                for tile, previous in mesh[1].items():
+                mesh_rows, frames, animated_cells = mesh
+                for tile, previous in frames.items():
                     if tile not in frame_cache:
                         index, tile_id = tile
-                        frame_cache[tile] = tilesets[index].animation_frame(tile_id, owner._time)
-                    if previous != frame_cache[tile]:
+                        frame_cache[tile] = tilesets[index].animation_frame(tile_id, time)
+                    if previous == frame_cache[tile]:
+                        continue
+                    if not packed:
                         mesh = None
                         break
+                    # A packed cell keeps its atlas and dimensions across frames.
+                    index, tile_id = tile
+                    texture, region = tilesets[index].region(tile_id, time)
+                    vertices = mesh_rows[None][0][1]
+                    color = Color(*self.tint[:3], round(self.tint[3]*self.opacity))
+                    for start, rect, cell in animated_cells[tile]:
+                        for offset, vertex in enumerate(quad(texture, region, rect, cell, color)):
+                            vertices[start+offset] = vertex
+                    frames[tile] = frame_cache[tile]
             mesh_rows = self._build_chunk(key, packed=packed) if mesh is None else mesh[0]
             if debug is not None and not iso and (packed or any(y0 <= y <= y1 for y in mesh_rows)):
                 debug._tile_chunk(self.canvas or self.game.world, transform,
@@ -561,7 +578,7 @@ class TileLayer(Entity):
         for obj in objects:
             if obj.tile is None or not obj.visible: continue
             tileset = self.tile_map.tilesets[obj.tile.tileset]
-            texture,region = tileset.region(obj.tile.tile_id,self.tile_map._time)
+            texture,region = tileset.region(obj.tile.tile_id,self.tile_map._animation_time)
             w,h = obj.size
             w,h = w or region[2],h or region[3]
             local = Transform()
@@ -595,6 +612,7 @@ class TileMap(Entity):
         self._collisions_default=False
         self._map_size = (0,0)
         self._time = 0.0
+        self._stream = None
         self._overhang = max(self._tile_size)
         self.properties = {}
         self.render_order = 'right-down'
@@ -874,6 +892,8 @@ class TileMap(Entity):
                 entity.position = self.transform.transform_point(marker.position)
                 self._spawned_objects.append(self.game.add(entity, persistent=self.game._objects[self], scope=self.scope))
     def on_removed(self):
+        self._time = self._animation_time
+        self._stream = None
         if self._collision_manager is not None:self._collision_manager.clear()
         for entity in self._spawned_objects:
             if not self.game.closed and (entity.game is self.game or entity._pending_game is self.game):
@@ -883,8 +903,13 @@ class TileMap(Entity):
         for layer in self.layers.values():
             if layer.game is self.game or layer._pending_game is self.game: self.game.remove(layer)
 
+    @property
+    def _animation_time(self):
+        return self._time if self._stream is None else self._stream._time
+
     def _advance(self,dt):
-        self._time += dt
+        if self._stream is None:
+            self._time += dt
 
 
 __all__ = ['TiledParser','MapData','MapObject','TileCell','TileLayer','TileSet','TileMap']

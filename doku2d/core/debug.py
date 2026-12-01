@@ -248,8 +248,17 @@ class DebugOverlay:
 
     def _collisions(self, meshes):
         from pymunk import Circle, Poly, Segment
+        from ..rendering.culling import ViewCuller
 
+        views = {}
+        identity = (1, 0, 0, 1, 0, 0)
         for shape, entity in self._game._physics._shapes.items():
+            canvas = entity.canvas or self._game.world
+            if canvas not in views:
+                views[canvas] = ViewCuller(self._game.make_view(canvas))
+            bb = shape.bb
+            if not views[canvas].bounds((bb.left, bb.bottom, bb.right-bb.left, bb.top-bb.bottom), identity):
+                continue
             body = shape.body
             if isinstance(shape, Circle):
                 x, y = shape.offset
@@ -262,7 +271,7 @@ class DebugOverlay:
                 continue
             world = [tuple(body.local_to_world(point)) for point in points]
             tint = Color(255, 179, 112, 220) if shape.sensor else Color(117, 255, 159, 220)
-            self._outline(self._mesh(meshes, entity.canvas or self._game.world), world, tint)
+            self._outline(self._mesh(meshes, canvas), world, tint)
 
     def _draw(self, target, visible_count):
         game = self._game

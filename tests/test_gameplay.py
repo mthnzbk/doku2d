@@ -162,6 +162,27 @@ class PhysicsTests(unittest.TestCase):
         wall.scale = (2,2)
         self.assertAlmostEqual(self.game.physics.raycast((0,0),(100,0),mask=2).point.x,10)
 
+    def test_area_checks_its_own_mask_and_tracks_layer_and_monitoring_changes(self):
+        area = self.game.add(Area(radius=30))
+        area.collision_mask = 2
+        actor = self.game.add(StaticBody(size=(8, 8)))
+        actor.collision_layer = 2
+        actor.collision_mask = 0
+        other = self.game.add(Area(radius=10))
+        other.collision_layer = 2
+        other.monitorable = False
+        self.steps(1)
+        self.assertIn(actor, area.get_overlapping_bodies())
+        self.assertNotIn(other, area.get_overlapping_areas())
+        actor.collision_layer = 4
+        other.monitorable = True
+        self.steps(1)
+        self.assertNotIn(actor, area.get_overlapping_bodies())
+        self.assertIn(other, area.get_overlapping_areas())
+        area.monitoring = False
+        self.steps(1)
+        self.assertFalse(area.get_overlapping_areas())
+
     def test_sensor_bounding_boxes_overlap_without_geometric_contact(self):
         area = self.game.add(Area(radius=16))
         body = self.game.add(CharacterBody(position=(25,25),size=(22,22)))

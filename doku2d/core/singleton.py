@@ -46,7 +46,7 @@ class Services(Mapping):
 
     def remove(self, name):
         instance = self._objects.pop(name)
-        if isinstance(instance, Entity) and instance.game is self._game:
+        if isinstance(instance, Entity) and (instance.game is self._game or instance._pending_game is self._game):
             self._game.remove(instance)
         return instance
 

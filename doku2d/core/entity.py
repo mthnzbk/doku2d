@@ -214,8 +214,9 @@ class Entity(Object):
         return game.create_tween(owner=self)
 
     def destroy(self):
-        if self.game is not None:
-            self.game.remove(self)
+        game = self.game or self._pending_game
+        if game is not None:
+            game.remove(self)
 
     def on_added(self):
         """Called each time this object is registered with a game."""

@@ -30,6 +30,40 @@ def snapshot(game):
 
 
 class ProjectWorkTests(unittest.TestCase):
+    def test_save_deleted_as_loading_returns_an_independent_default(self):
+        with TemporaryDirectory() as directory:
+            store = SaveStore(directory)
+            store.save('slot', {'old': True})
+            default = {'items': []}
+            with patch.object(Path, 'read_text', side_effect=FileNotFoundError):
+                data = store.load('slot', default=default)
+            data['items'].append('new')
+            self.assertEqual(default, {'items': []})
+
+    def test_bad_settings_allow_startup_and_are_backed_up_before_saving(self):
+        for original in (b'{', b'[]'):
+            with self.subTest(original=original), TemporaryDirectory() as directory:
+                root = Path(directory)
+                store = SaveStore(root)
+                store.save('slot1', {'score': 2})
+                path = root / 'settings.json'
+                path.write_bytes(original)
+                with self.assertRaises(SaveError):
+                    Settings(store)
+                with self.assertLogs('doku2d.core.storage', 'WARNING'):
+                    game = Game(save_dir=root, persist_preferences=True, locale='tr')
+                try:
+                    self.assertEqual(game.locale, 'tr')
+                    self.assertEqual(path.read_bytes(), original)
+                    self.assertEqual(game.saves.load('slot1'), {'score': 2})
+                    game.locale = 'en'
+                finally:
+                    game.close()
+                self.assertEqual(store.load('settings')['doku2d']['locale'], 'en')
+                backups = list(root.glob('settings-invalid-*.json.bak'))
+                self.assertEqual([backup.read_bytes() for backup in backups], [original])
+                self.assertEqual(store.list_slots(), ('settings', 'slot1'))
+
     def test_group_alpha_is_applied_once_and_transform_moves_members(self):
         game=Game(size=(20,10))
         try:

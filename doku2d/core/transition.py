@@ -25,6 +25,7 @@ class Transition(Entity):
         self._fade_out, self._fade_in = fade_out, fade_in
         self._loading_text = loading_text
         self._request = self._future = None
+        self._loading_scope = None
         self._new_scope = self._error = None
         self._phase = 'out'
         self._elapsed = 0.0
@@ -48,7 +49,8 @@ class Transition(Entity):
 
     def on_added(self):
         self._was_paused = self.game.paused
-        self._request = self.game.resources.preload_async(*self._paths)
+        self._loading_scope = self.game.create_scope()
+        self._request = self._loading_scope.preload_async(*self._paths)
         if self._prepare is not None:
             self._future = self.game.resources._submit_preparation(self._prepare)
         self.game.paused = True
@@ -56,10 +58,14 @@ class Transition(Entity):
     def on_removed(self):
         if self._future is not None:
             self._future.cancel()
-        if self.game._transition is self:
-            self.game._transition = None
-            if not self.game.closed:
-                self.game.paused = self._was_paused
+        try:
+            if self._loading_scope is not None:
+                self._loading_scope.close()
+        finally:
+            if self.game._transition is self:
+                self.game._transition = None
+                if not self.game.closed:
+                    self.game.paused = self._was_paused
 
     def _step(self, dt):
         self._elapsed += dt
@@ -83,7 +89,7 @@ class Transition(Entity):
 
     def _replace_scope(self):
         game = self.game
-        scope = game.create_scope()
+        scope = self._loading_scope
         camera, listener = game.camera, game.audio_listener
         try:
             errors = self._request.errors
@@ -93,17 +99,23 @@ class Transition(Entity):
             args = () if self._future is None else (self._future.result(),)
             scope._invoke(self._build, scope, *args)
             game.flush_deferred()
+            if self.game is game and scope.closed:
+                raise RuntimeError('The new scope closed before the transition completed')
         except Exception as error:
             self._error = error
             try:
                 scope.close()
             except Exception as cleanup:
                 self._error = ExceptionGroup('Transition build and cleanup failed', [error, cleanup])
-            if camera is not None and camera.game is game:
-                game.camera = camera
-            if listener is not None and listener.game is game:
-                game.audio_listener = listener
+        finally:
+            if self.game is not game or self.error is not None:
+                if camera is not None and camera.game is game:
+                    game.camera = camera
+                if listener is not None and listener.game is game:
+                    game.audio_listener = listener
+        if self.game is not game or self.error is not None:
             return
+        self._loading_scope = None
         self._new_scope = scope
         if self._old_scope is not None:
             try:

@@ -33,11 +33,12 @@ class SpriteBatch:
         self._cache = {}
         self._sprites = []
 
-    def begin(self, target, view, owner):
+    def begin(self, target, view, owner, *, snapped=False):
         self._target, self._view = target, view
         self._group_pose = pose(owner) if getattr(owner, '_is_canvas_group', False) else None
         self._texture = None
         self._index = 0
+        self._snapped = snapped
 
     def add(self, entity, sprite, position, quad):
         if sprite.texture is not self._texture:
@@ -50,7 +51,7 @@ class SpriteBatch:
             return
         target = self._target
         target.view = self._view
-        if len(self._sprites) == 1:
+        if len(self._sprites) == 1 and not self._snapped:
             entity = self._sprites[0][0]
             entity.render(target, RenderStates(transform=entity.transform))
         else:

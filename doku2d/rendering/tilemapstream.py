@@ -53,6 +53,7 @@ class TileMapStream(Entity):
         self._loader = loader
         self._target = target
         self._chunks = {}
+        self._time = 0.0
         self._missing = set()
         self._prepare = prepare
         self._prepared = {}
@@ -338,8 +339,7 @@ class TileMapStream(Entity):
                          key=lambda key: (key not in visible, key not in pinned,
                                           (key[0] - cx)**2 + (key[1] - cy)**2, key[1], key[0]))
         for key in sorted(self._chunks.keys() - desired):
-            _, scope = self._chunks.pop(key)
-            scope.close()
+            self._unload(key)
         self._missing.intersection_update(desired)
         for key in (pending if full else pending[:self.loads_per_step]):
             self._load(key)
@@ -384,15 +384,27 @@ class TileMapStream(Entity):
             raise ValueError('Chunk entities must be distinct and detached')
         scope = self.game.create_scope()
         origin = self.position + tuple(x * size for x, size in zip(cell, self._tile_size))
+        chunk.tilemap._stream = self
         try:
             for obj in entities:
                 obj.position += origin
                 scope.add(obj, canvas=self.canvas if obj.canvas is None else obj.canvas)
         except Exception:
+            chunk.tilemap._stream = None
             scope.close()
             raise
         self._chunks[key] = chunk.tilemap, scope
         scope.connect(chunk.tilemap.changed, self._navigation_changed)
+
+    def _unload(self, key):
+        tilemap, scope = self._chunks.pop(key)
+        try:
+            scope.close()
+        finally:
+            # An addition cancelled before registration never calls on_removed.
+            if tilemap._stream is self:
+                tilemap._time = self._time
+                tilemap._stream = None
 
     def on_added(self):
         if self._directory is not None:
@@ -409,7 +421,9 @@ class TileMapStream(Entity):
         self._navigation_cache.clear()
         self._navigation_pins.clear()
         self._previous_focus = None
-        for _, scope in self._chunks.values():
-            scope.close()
-        self._chunks.clear()
+        for key in tuple(self._chunks):
+            self._unload(key)
         self._missing.clear()
+
+    def _advance(self, dt):
+        self._time += dt

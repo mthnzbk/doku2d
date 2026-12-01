@@ -5,7 +5,7 @@ from contextlib import contextmanager
 import re
 import os
 import sys
-from math import isfinite
+from math import floor, isfinite
 from time import perf_counter, sleep
 from sfml.graphics import Color, Image, Rect, RenderStates, Sprite, Transform, View
 from sfml.system import Clock, Vector2
@@ -144,7 +144,8 @@ class Game:
     def saves(self):return self._saves
     @property
     def settings(self):
-        if self._settings is None:self._settings=Settings(self.saves)
+        if self._settings is None:
+            self._settings = Settings(self.saves, recover=self._persist_preferences)
         return self._settings
 
     def _preferences(self, section):
@@ -233,6 +234,8 @@ class Game:
         scale = min(width / self.size.x, height / self.size.y)
         if self.scale_mode == "integer" and scale >= 1:
             scale = int(scale)
+            w, h = self.size.x * scale, self.size.y * scale
+            return ((width - w) // 2, (height - h) // 2, w, h)
         w, h = self.size.x * scale, self.size.y * scale
         return ((width - w) / 2, (height - h) / 2, w, h)
 
@@ -571,9 +574,10 @@ class Game:
         entity._scope = scope
         if scope is not None:
             scope._members[entity] = None
-        self._pending[entity] = bool(persistent)
+        pending = (bool(persistent),)
+        self._pending[entity] = pending
         entity._pending_game = self
-        self._schedule(self._add_now, entity, bool(persistent))
+        self._schedule(self._add_now, entity, pending)
         if not self._dispatching:
             self.flush_deferred()
         return entity
@@ -583,9 +587,19 @@ class Game:
             entity._scope._members.pop(entity, None)
             entity._scope = None
 
-    def _add_now(self, entity, persistent):
-        with self._using_scope(entity._scope):
-            self._register_now(entity, persistent)
+    def _discard_pending(self, entity):
+        del self._pending[entity]
+        entity._pending_game = None
+        self.services._forget(entity)
+        self._forget_scope(entity)
+        if self._transition is entity:
+            self._transition = None
+
+    def _add_now(self, entity, pending):
+        # A cancelled callback must not register a newer addition of the same entity.
+        if self._pending.get(entity) is pending:
+            with self._using_scope(entity._scope):
+                self._register_now(entity, pending[0])
 
     def _register_now(self, entity, persistent):
         if entity not in self._pending:
@@ -609,10 +623,7 @@ class Game:
             self.object_added.emit(entity)
         except Exception:
             for pending in set(self._pending) - pending_before:
-                pending._pending_game = None
-                del self._pending[pending]
-                self.services._forget(pending)
-                self._forget_scope(pending)
+                self._discard_pending(pending)
             self._remove_now(entity)
             raise
         finally:
@@ -620,10 +631,7 @@ class Game:
 
     def remove(self, entity):
         if entity in self._pending:
-            del self._pending[entity]
-            entity._pending_game = None
-            self.services._forget(entity)
-            self._forget_scope(entity)
+            self._discard_pending(entity)
             if getattr(entity,'_is_canvas_group',False):
                 for member in entity.members:
                     if member.game is self or member._pending_game is self:self.remove(member)
@@ -675,7 +683,7 @@ class Game:
         if self.closed:
             raise RuntimeError("Game is closed")
         for entity in entities:
-            self._pending[entity] = False
+            self._pending[entity] = (False,)
             entity._pending_game = self
         self._schedule(self._replace_now, entities)
         if not self._dispatching:
@@ -685,33 +693,34 @@ class Game:
         outgoing_scopes = tuple(self._scopes)
         previous = [(obj, obj.canvas, obj.scope) for obj, persistent in self._objects.items() if not persistent]
         # Content queued by the outgoing objects must not leak into the new set.
-        for obj, persistent in tuple(self._pending.items()):
+        for obj, (persistent,) in tuple(self._pending.items()):
             if not persistent and obj not in entities:
-                del self._pending[obj]
-                obj._pending_game = None
-                self._forget_scope(obj)
+                self._discard_pending(obj)
         self._dispatching += 1
         try:
             for obj, _, _ in reversed(previous):
                 self._remove_now(obj)
+            pending_before = set(self._pending)
             try:
                 for entity in entities:
-                    self._add_now(entity, False)
+                    if entity in self._pending:
+                        self._add_now(entity, self._pending[entity])
             except Exception:
                 for entity in entities:
                     if entity.game is self:
                         self._remove_now(entity)
                     if entity in self._pending:
-                        del self._pending[entity]
-                        entity._pending_game = None
+                        self._discard_pending(entity)
+                for pending in set(self._pending) - pending_before:
+                    self._discard_pending(pending)
                 for obj, canvas, scope in previous:
                     obj.canvas = canvas
                     if scope is not None and not scope.closed:
                         obj._scope = scope
                         scope._members[obj] = None
-                    self._pending[obj] = False
+                    self._pending[obj] = (False,)
                     obj._pending_game = self
-                    self._add_now(obj, False)
+                    self._add_now(obj, self._pending[obj])
                 raise
             for scope in outgoing_scopes:
                 scope.close()
@@ -914,6 +923,13 @@ class Game:
                            self.size.y / 2 + displacement.y * canvas.parallax.y)
             view.size = (self.size.x / camera.zoom.x, self.size.y / camera.zoom.y)
             view.rotation = camera.view_rotation
+            if canvas.pixel_snap and not view.rotation.radians:
+                # Align the view's origin once so every tile and light shares a grid.
+                half_w, half_h = view.size / 2
+                x, y = view.center
+                sx, sy = self.size.x / (2 * half_w), self.size.y / (2 * half_h)
+                view.center = (half_w + floor((x - half_w) * sx + .5) / sx,
+                               half_h + floor((y - half_h) * sy + .5) / sy)
         return view
 
     def _draw_canvas_objects(self, target, objects, canvas, *, batch_owner=None, view=None):
@@ -922,16 +938,27 @@ class Game:
 
         view_override = view is not None
         view = self.make_view(canvas) if view is None else view
+        snap = None
+        if canvas.pixel_snap and not view.rotation.radians:
+            left, top = view.center - view.size / 2
+            sx, sy = target.size.x / view.size.x, target.size.y / view.size.y
+
+            def snap(point):
+                x, y = point
+                return (left + floor((x - left) * sx + .5) / sx,
+                        top + floor((y - top) * sy + .5) / sy)
+
         batch = None
         known_pose = batch_owner is None or supports_pose(batch_owner)
         culler = ViewCuller(view) if self.culling and known_pose else None
         group = affine(pose(batch_owner)) if culler is not None and batch_owner is not None else None
-        if self.batching and known_pose and not canvas.pixel_snap and not view_override:
+        snap_batch = snap is not None and batch_owner is None
+        if self.batching and known_pose and (not canvas.pixel_snap or snap_batch) and not view_override:
             owner = canvas if batch_owner is None else batch_owner
             batch = self._sprite_batches.get(owner)
             if batch is None:
                 batch = self._sprite_batches[owner] = SpriteBatch()
-            batch.begin(target, view, owner)
+            batch.begin(target, view, owner, snapped=snap_batch)
         try:
             for obj in objects:
                 if getattr(obj, '_is_light', False) or getattr(obj, '_is_occluder', False) or getattr(obj, '_is_canvas_modulate', False):
@@ -939,6 +966,8 @@ class Game:
                 sprite = sprite_source(obj) if batch is not None or culler is not None else None
                 if sprite is not None:
                     position, quad = pose(obj), sprite._batch_quad()
+                    if snap is not None:
+                        position = (snap(position[0]), position[1], position[2])
                     if culler is not None and obj.cullable and not culler.sprite(quad, position, group):
                         continue
                     if batch is not None and obj.batchable:
@@ -951,14 +980,18 @@ class Game:
                 transform = obj.render_transform
                 if canvas.pixel_snap:
                     origin = transform.transform_point((0,0))
-                    ndc = view.transform.transform_point(origin)
-                    size = target.size
-                    snapped = target.map_pixel_to_coords((round((ndc.x+1)*size.x/2),
-                                                          round((1-ndc.y)*size.y/2)), view)
-                    adjustment = Transform()
-                    adjustment.translate(snapped-origin)
-                    adjustment.combine(transform)
-                    transform = adjustment
+                    if snap is None:
+                        ndc = view.transform.transform_point(origin)
+                        size = target.size
+                        snapped = target.map_pixel_to_coords((floor((ndc.x+1)*size.x/2 + .5),
+                                                              floor((1-ndc.y)*size.y/2 + .5)), view)
+                    else:
+                        snapped = snap(origin)
+                    if tuple(origin) != tuple(snapped):
+                        adjustment = Transform()
+                        adjustment.translate(Vector2(*snapped) - origin)
+                        adjustment.combine(transform)
+                        transform = adjustment
                 states = RenderStates(transform=transform, shader=shader)
                 if obj.mask is None:
                     self._draw_entity(obj, target, states)
@@ -1135,10 +1168,8 @@ class Game:
         for scope in tuple(self._scopes):
             scope._disconnect()
         self._scopes.clear()
-        for obj in self._pending:
-            self._forget_scope(obj)
-            obj._pending_game = None
-        self._pending.clear()
+        for obj in tuple(self._pending):
+            self._discard_pending(obj)
         self._deferred.clear()
         errors = []
         # Persistent services remain available during temporary objects' cleanup.

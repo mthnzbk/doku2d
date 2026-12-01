@@ -361,31 +361,36 @@ class PhysicsWorld:
         return min(candidates,key=lambda hit:hit.distance,default=None)
 
     def _update_areas(self):
-        for entity in tuple(self._bodies):
-            if entity._is_area:
+        if not self._areas:
+            return
+        shapes_by_layer = {}
+        for shape, other in self._shapes.items():
+            if not other._is_area or other.monitorable:
+                shapes_by_layer.setdefault(other.collision_layer, []).append((shape, other))
+        for entity in tuple(self._areas):
+            overlaps = set()
+            if entity.monitoring:
                 sensor = entity._native_shape
-                overlaps = set()
-                for shape, other in self._shapes.items():
-                    if other is entity or not entity.collision_mask & other.collision_layer:
+                bounds = sensor.bb
+                mask = entity.collision_mask
+                for layer, shapes in shapes_by_layer.items():
+                    if not mask & layer:
                         continue
-                    if not sensor.bb.intersects(shape.bb):
-                        continue
-                    try:
-                        touching = bool(sensor.shapes_collide(shape).points)
-                    except AssertionError:
-                        # Pymunk 7.x rejects the zero-contact result for disjoint
-                        # shapes, even when their bounding boxes intersect.
-                        touching = False
-                    if touching:
-                        overlaps.add(other)
-                overlaps = {other for other in overlaps if not other._is_area or other.monitorable}
-                if not entity.monitoring:
-                    overlaps.clear()
-                for other in overlaps-entity._overlaps:
-                    self._emit(entity,"area_entered" if other._is_area else "body_entered",other)
-                for other in entity._overlaps-overlaps:
-                    self._emit(entity,"area_exited" if other._is_area else "body_exited",other)
-                entity._overlaps = overlaps
+                    for shape, other in shapes:
+                        if other is entity or not bounds.intersects(shape.bb):
+                            continue
+                        try:
+                            touching = bool(sensor.shapes_collide(shape).points)
+                        except AssertionError:
+                            # Pymunk 7.x rejects zero contacts for disjoint shapes.
+                            touching = False
+                        if touching:
+                            overlaps.add(other)
+            for other in overlaps-entity._overlaps:
+                self._emit(entity,"area_entered" if other._is_area else "body_entered",other)
+            for other in entity._overlaps-overlaps:
+                self._emit(entity,"area_exited" if other._is_area else "body_exited",other)
+            entity._overlaps = overlaps
 
     def raycast(self, start, end, *, mask=0xffffffff, exclude=(), areas=False):
         for hit in sorted(self._space.segment_query(tuple(start),tuple(end),0,pymunk.ShapeFilter(mask=mask)),key=lambda hit:hit.alpha):

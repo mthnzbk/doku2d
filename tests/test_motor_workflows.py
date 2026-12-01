@@ -122,6 +122,9 @@ class MotorWorkflowTests(TestCase):
             self.assertEqual(game.camera.name, 'New Camera')
             self.assertIn(other, game.objects)
             self.assertFalse(game.paused)
+            self.assertEqual(game.resources.cache_info['text'], 1)
+            transition.new_scope.close()
+            self.assertEqual(game.resources.cache_info['text'], 0)
 
     def test_transition_builder_failure_removes_new_objects_and_restores_old_scope(self):
         game = Game()
@@ -141,4 +144,59 @@ class MotorWorkflowTests(TestCase):
         self.assertEqual([str(error) for error in failed], ['incomplete level'])
         self.assertEqual(game.objects, (previous,))
         self.assertFalse(old.closed)
+        self.assertFalse(game.paused)
+
+    def test_transition_cancelled_before_registration_leaves_no_active_transition(self):
+        game = Game()
+        self.addCleanup(game.close)
+
+        class Cancel(Entity):
+            def update(self, dt):
+                game.transition(lambda scope: self.fail_if_called()).destroy()
+                self.destroy()
+
+            def fail_if_called(self):
+                raise AssertionError('A cancelled transition must not build a scope')
+
+        game.add(Cancel())
+        game.update(0)
+        transition = game.transition(lambda scope: None)
+        self.assertIs(transition.game, game)
+        transition.destroy()
+        self.assertFalse(game.paused)
+
+    def test_transition_cancelled_during_build_keeps_the_old_scope_and_camera(self):
+        game = Game()
+        self.addCleanup(game.close)
+        old = game.create_scope()
+        camera = old.add(Camera())
+        game.paused = True
+
+        def build(scope):
+            game.camera = scope.add(Camera())
+            transition.destroy()
+
+        transition = game.transition(build, old_scope=old, fade_out=0, fade_in=0)
+        game.update(0)
+        game.update(0)
+        self.assertIsNone(transition.new_scope)
+        self.assertFalse(old.closed)
+        self.assertEqual(game.objects, (camera,))
+        self.assertIs(game.camera, camera)
+        self.assertTrue(game.paused)
+
+    def test_failed_registration_discards_the_transition_it_queued(self):
+        game = Game()
+        self.addCleanup(game.close)
+
+        class Broken(Entity):
+            def on_ready(self):
+                game.transition(lambda scope: None)
+                raise RuntimeError('registration failed')
+
+        with self.assertRaisesRegex(RuntimeError, 'registration failed'):
+            game.add(Broken())
+        transition = game.transition(lambda scope: None)
+        self.assertIs(transition.game, game)
+        transition.destroy()
         self.assertFalse(game.paused)

@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 from unittest import TestCase
+from unittest.mock import patch
 
 from sfml.graphics import Color, Image, RenderTexture, Texture
 from sfml.window import Event
@@ -9,6 +10,19 @@ from doku2d.rendering.tiledparser import LayerData, MapData, MapObject
 
 
 class NavigationAudioDebugTests(TestCase):
+    def test_debug_builds_collision_lines_only_for_shapes_in_view(self):
+        game = Game(size=(100, 80), debug=True)
+        self.addCleanup(game.close)
+        game.add(StaticBody(position=(20, 20), size=(12, 12)))
+        outside = game.add(StaticBody(position=(200, 20), size=(12, 12)))
+        with patch.object(game.debug, '_outline', wraps=game.debug._outline) as outline:
+            game.debug._collisions({})
+            self.assertEqual(outline.call_count, 1)
+            outside.position = (68, 20)
+            outline.reset_mock()
+            game.debug._collisions({})
+            self.assertEqual(outline.call_count, 2)
+
     def test_audio_master_and_buses_update_live_and_positional_voices(self):
         game = Game()
         self.addCleanup(game.close)

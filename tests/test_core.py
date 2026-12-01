@@ -79,6 +79,24 @@ class CoreTests(unittest.TestCase):
         signal.emit()
         self.assertNotIn("dead", calls)
 
+    def test_reconnected_signal_waits_for_the_next_emission(self):
+        signal = Signal()
+        calls = []
+
+        def receive():
+            calls.append("received")
+
+        def reconnect():
+            signal.disconnect(receive)
+            signal.connect(receive)
+
+        signal.connect(reconnect, one_shot=True)
+        signal.connect(receive)
+        signal.emit()
+        self.assertEqual(calls, [])
+        signal.emit()
+        self.assertEqual(calls, ["received"])
+
     def test_lifecycle_and_normal_python_services(self):
         events = []
         class Tracked(Entity):
@@ -144,6 +162,51 @@ class CoreTests(unittest.TestCase):
             game.services.add("broken", Broken)
         self.assertNotIn("broken", game.services)
         game.close()
+
+    def test_cancelled_additions_do_not_attach_and_readding_keeps_the_new_order(self):
+        game = Game()
+        self.addCleanup(game.close)
+        service, removed, readded, first = (Entity() for _ in range(4))
+
+        class Switch(Entity):
+            def update(self, dt):
+                game.services.add("temporary", service)
+                game.services.remove("temporary")
+                game.add(removed).destroy()
+                game.add(readded).destroy()
+                game.add(first)
+                game.add(readded, persistent=True)
+                self.destroy()
+
+        game.add(Switch())
+        game.update(0)
+        self.assertEqual(game.objects, (first, readded))
+        self.assertNotIn("temporary", game.services)
+        self.assertIsNone(service.game)
+        self.assertIsNone(removed.game)
+        game.replace()
+        self.assertEqual(game.objects, (readded,))
+
+    def test_failed_replacement_discards_additions_from_partial_setup(self):
+        game = Game()
+        self.addCleanup(game.close)
+        old = game.add(Entity())
+        queued = Entity()
+
+        class Replacement(Entity):
+            def on_ready(self):
+                game.services.add("queued", queued)
+
+        class Broken(Entity):
+            def on_ready(self):
+                raise RuntimeError("setup failed")
+
+        with self.assertRaisesRegex(RuntimeError, "setup failed"):
+            game.replace(Replacement(), Broken())
+        game.flush_deferred()
+        self.assertEqual(game.objects, (old,))
+        self.assertNotIn("queued", game.services)
+        self.assertIsNone(queued.game)
 
     def test_close_cleans_all_objects_even_when_callback_raises(self):
         game = Game(services={"state": dict})

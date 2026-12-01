@@ -92,6 +92,7 @@ class TileCollisions:
             body=StaticBody(name=f'{layer.name} collision',position=center,shape=shape)
             for key,value in settings.items():setattr(body,key,value)
             body.visible=False
+            body.process_mode='disabled'
             body.tile_layer=layer.name
             body.tile_cell=cell
             body._tilemap_owner = self.tilemap

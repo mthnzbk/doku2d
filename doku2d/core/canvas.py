@@ -69,7 +69,7 @@ class Canvas:
 
     @property
     def pixel_snap(self):
-        """Align draw origins to logical pixels without moving game entities."""
+        """Align draw origins and an unrotated view to logical pixels."""
         return self._pixel_snap
 
     @pixel_snap.setter

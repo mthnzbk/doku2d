@@ -2,7 +2,7 @@ from unittest import TestCase
 
 from sfml.graphics import Color, Image, RectangleShape, Shader, Texture
 
-from doku2d import (AmbientLight, AnimatedSprite, CanvasGroup, Entity, Game, Particles,
+from doku2d import (AmbientLight, AnimatedSprite, Camera, CanvasGroup, Entity, Game, Particles,
                     ShaderMaterial, Sprite, TileMap, TileSet)
 
 
@@ -19,6 +19,59 @@ def snapshot(game, size=None):
 
 
 class RenderBatchingTests(TestCase):
+    def test_animated_atlas_cells_update_the_existing_chunk_mesh(self):
+        game = Game(size=(32, 16), debug=True)
+        self.addCleanup(game.close)
+        image = Image.create(32, 8, Color.GREEN)
+        for y in range(8):
+            for x in range(16):
+                image[x, y] = Color.RED if x < 8 else Color.BLUE
+        tileset = TileSet(Texture.from_image(image), tile_size=(8, 8))
+        tileset.add_animation(0, (0, 1), fps=4)
+        tilemap = TileMap(tile_set=tileset)
+        ground = tilemap.add_layer('Ground')
+        ground.set_cell((0, 0), 0, flip_h=True)
+        ground.set_cell((1, 0), 2)
+        game.add(tilemap)
+        before, calls = snapshot(game)
+        self.assertEqual(calls, 1)
+        self.assertEqual(before[3, 3], Color.RED)
+        original_vertices = ground._meshes[(0, 0)][0][None][0][1]
+        game.update(.25)
+        after, calls = snapshot(game)
+        self.assertEqual(calls, 1)
+        self.assertIs(ground._meshes[(0, 0)][0][None][0][1], original_vertices)
+        self.assertEqual(after[3, 3], Color.BLUE)
+        self.assertEqual(after[10, 3], Color.GREEN)
+
+    def test_pixel_snap_keeps_moving_camera_on_the_raster_and_preserves_batching(self):
+        game = Game(size=(40, 28), scale_mode='integer', debug=True)
+        self.addCleanup(game.close)
+        self.assertEqual(game.content_rect((83, 59)), (1, 1, 80, 56))
+        game.world.pixel_snap = True
+        camera = game.add(Camera())
+        camera.zoom = (2, 2)
+        camera.position = (18.14, 12.21)
+        for coordinate in game.world_to_screen((0, 0)):
+            self.assertAlmostEqual(coordinate, round(coordinate), places=4)
+
+        atlas = texture(Color.RED, size=(3, 3))
+        for position in ((16.18, 11.28), (20.71, 14.14)):
+            game.add(Sprite(atlas)).position = position
+        batched, calls = snapshot(game)
+        self.assertEqual(calls, 1)
+        game.batching = False
+        reference, calls = snapshot(game)
+        self.assertEqual(calls, 2)
+        self.assertEqual(bytes(batched.pixels), bytes(reference.pixels))
+
+        camera.position = (18.64, 12.21)
+        moved, _ = snapshot(game)
+        for y in range(28):
+            for x in range(39):
+                self.assertEqual(moved[x, y], reference[x+1, y])
+        self.assertAlmostEqual(camera.position.x, 18.64, places=4)
+
     def test_square_atlas_tiles_share_a_chunk_draw_and_refresh_on_offset_change(self):
         game = Game(size=(32, 32), debug=True)
         self.addCleanup(game.close)

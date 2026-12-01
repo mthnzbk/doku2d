@@ -3,6 +3,7 @@ from collections.abc import MutableMapping
 from copy import deepcopy
 from pathlib import Path
 import json
+import logging
 import os
 import re
 import sys
@@ -45,9 +46,10 @@ class SaveStore:
         return path
     def load(self,slot,default=None):
         path=self._path(slot)
-        if not path.exists():return deepcopy(default)
         try:
             return json.loads(path.read_text(encoding='utf-8-sig'),parse_constant=lambda token:(_ for _ in ()).throw(ValueError(token)))
+        except FileNotFoundError:
+            return deepcopy(default)
         except (ValueError,UnicodeError) as error:raise SaveError(f'Invalid JSON save: {path.name}') from error
     def exists(self,slot):return self._path(slot).is_file()
     def delete(self,slot):
@@ -56,10 +58,19 @@ class SaveStore:
 
 
 class Settings(MutableMapping):
-    def __init__(self,store,defaults=None):
+    def __init__(self, store, defaults=None, *, recover=False):
         self.store=store
-        loaded=store.load('settings',{})
-        if not isinstance(loaded,dict):raise SaveError('Settings file must contain a JSON object')
+        self._preserve_original = False
+        try:
+            loaded = store.load('settings', {})
+            if not isinstance(loaded, dict):
+                raise SaveError('Settings file must contain a JSON object')
+        except SaveError as error:
+            if not recover:
+                raise
+            logging.getLogger(__name__).warning('%s. Using default settings.', error)
+            loaded = {}
+            self._preserve_original = True
         self._data=deepcopy(defaults or {});self._data.update(loaded);self._original=deepcopy(self._data)
     def __getitem__(self,key):return self._data[key]
     def __setitem__(self,key,value):
@@ -69,7 +80,29 @@ class Settings(MutableMapping):
     def __iter__(self):return iter(self._data)
     def __len__(self):return len(self._data)
     def save(self):
+        if self._preserve_original:
+            self._backup_original()
+            self._preserve_original = False
         result=self.store.save('settings',self._data);self._original=deepcopy(self._data);return result
+
+    def _backup_original(self):
+        try:
+            data = (self.store.root / 'settings.json').read_bytes()
+        except FileNotFoundError:
+            return
+        backup = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=self.store.root, prefix='settings-invalid-',
+                                             suffix='.json.bak', delete=False) as stream:
+                backup = Path(stream.name)
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+        except OSError:
+            if backup is not None:
+                backup.unlink(missing_ok=True)
+            raise
+
     def flush(self):
         if self._data!=self._original:self.save()
 

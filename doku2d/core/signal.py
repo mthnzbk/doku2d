@@ -45,7 +45,7 @@ class Signal:
 
     def emit(self, *args, **kwargs):
         for connection in tuple(self._connections):
-            if connection not in self._connections:
+            if not any(active is connection for active in self._connections):
                 continue
             reference, one_shot = connection
             callback = self._resolve(reference)
