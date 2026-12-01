@@ -3,6 +3,9 @@ package org.doku2d.pysfmldemo;
 import android.app.NativeActivity;
 import android.os.Bundle;
 import android.os.Build;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.graphics.Insets;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.text.Editable;
@@ -30,7 +33,59 @@ public class MainActivity extends NativeActivity {
     private int keyboardMode;
     private boolean applyingKeyboardState;
     private volatile int keyboardViewportHeight;
+    private volatile int[] safeInsets = {0, 0, 0, 0};
+    private volatile boolean foreground = true;
     private volatile boolean destroying;
+
+    public int[] getSafeInsets() { return safeInsets; }
+
+    public boolean isGameForeground() { return foreground; }
+
+    @Override protected void onResume() {
+        super.onResume();
+        foreground = true;
+    }
+
+    @Override protected void onPause() {
+        foreground = false;
+        super.onPause();
+    }
+
+    @SuppressWarnings("deprecation")
+    public boolean vibrateGame(int millis, int amplitude) {
+        Vibrator vibrator = getSystemService(Vibrator.class);
+        if (vibrator == null || !vibrator.hasVibrator()) return false;
+        if (millis == 0 || amplitude == 0) vibrator.cancel();
+        else if (Build.VERSION.SDK_INT >= 26)
+            vibrator.vibrate(VibrationEffect.createOneShot(millis, amplitude));
+        else vibrator.vibrate(millis);
+        return true;
+    }
+
+    @SuppressWarnings("deprecation")
+    private void updateSafeInsets(WindowInsets insets) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
+                    | WindowInsets.Type.displayCutout() | WindowInsets.Type.systemGestures());
+            safeInsets = new int[]{safe.left, safe.top, safe.right, safe.bottom};
+            return;
+        }
+        int left = insets.getSystemWindowInsetLeft(), top = insets.getSystemWindowInsetTop();
+        int right = insets.getSystemWindowInsetRight(), bottom = insets.getStableInsetBottom();
+        if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
+            android.view.DisplayCutout cutout = insets.getDisplayCutout();
+            left = Math.max(left, cutout.getSafeInsetLeft());
+            top = Math.max(top, cutout.getSafeInsetTop());
+            right = Math.max(right, cutout.getSafeInsetRight());
+            bottom = Math.max(bottom, cutout.getSafeInsetBottom());
+        }
+        if (Build.VERSION.SDK_INT >= 29) {
+            Insets gesture = insets.getSystemGestureInsets();
+            left = Math.max(left, gesture.left); top = Math.max(top, gesture.top);
+            right = Math.max(right, gesture.right); bottom = Math.max(bottom, gesture.bottom);
+        }
+        safeInsets = new int[]{left, top, right, bottom};
+    }
 
     private void updateLegacyKeyboardViewport() {
         View decor = getWindow().getDecorView();
@@ -89,17 +144,20 @@ public class MainActivity extends NativeActivity {
         });
         addContentView(keyboardEditor, new FrameLayout.LayoutParams(1, 1));
         View decor = getWindow().getDecorView();
-        if (Build.VERSION.SDK_INT >= 30) {
-            decor.setOnApplyWindowInsetsListener((view, insets) -> {
+        decor.setOnApplyWindowInsetsListener((view, insets) -> {
+            updateSafeInsets(insets);
+            if (Build.VERSION.SDK_INT >= 30) {
                 keyboardViewportHeight = insets.isVisible(WindowInsets.Type.ime())
                         ? Math.max(1, getWindowManager().getCurrentWindowMetrics().getBounds().height()
                                 - insets.getInsets(WindowInsets.Type.ime()).bottom)
                         : 0;
-                return view.onApplyWindowInsets(insets);
-            });
-        } else {
+            }
+            return view.onApplyWindowInsets(insets);
+        });
+        if (Build.VERSION.SDK_INT < 30) {
             decor.getViewTreeObserver().addOnGlobalLayoutListener(this::updateLegacyKeyboardViewport);
         }
+        decor.requestApplyInsets();
     }
 
     public void configureKeyboard(int session, int mode, String text,

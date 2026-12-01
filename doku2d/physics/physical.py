@@ -1,5 +1,6 @@
 from math import radians, degrees, hypot, isfinite
 import pymunk
+from .material import PhysicsMaterial
 from sfml.graphics import Color, CircleShape, RectangleShape, ConvexShape, RenderStates, Transform
 from sfml.system import Vector2
 from ..core.entity import Entity
@@ -16,7 +17,7 @@ class PhysicsBody(Entity):
     _body_kind = pymunk.Body.DYNAMIC
 
     def __init__(self, name=None, *, position=(0,0), size=(32,32), radius=None,
-                 shape=None, color=None, mass=1, one_way=False):
+                 shape=None, color=None, mass=1, one_way=False, physics_material=None):
         super().__init__(name)
         self._native_body = None
         self._native_shape = None
@@ -39,6 +40,8 @@ class PhysicsBody(Entity):
         self._torque = 0.0
         self._friction = 0.7
         self._elasticity = 0.0
+        if physics_material is not None:
+            self.physics_material = physics_material
         self._color = color
         self._sprite = None
         self._contacts = []
@@ -429,3 +432,14 @@ class PhysicsBody(Entity):
         if value < 0:
             raise ValueError("Physics coefficients cannot be negative")
         self._elasticity = float(value)
+
+    @property
+    def physics_material(self):
+        return PhysicsMaterial(self.friction, self.elasticity)
+
+    @physics_material.setter
+    def physics_material(self, material):
+        if not isinstance(material, PhysicsMaterial):
+            raise TypeError('Expected a PhysicsMaterial')
+        self.friction = material.friction
+        self.elasticity = material.elasticity

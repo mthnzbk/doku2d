@@ -16,3 +16,4 @@ directory = "assets"
 [build]
 directory = "dist"
 icon = "assets/icon.ico"
+protect_assets = false

@@ -88,7 +88,7 @@ def _select_device(serial):
     return serial, *available[serial]
 
 
-def run_android(project=".", *, device=None):
+def run_android(project=".", *, device=None, protect_assets=None):
     serial, adb, wsl = _select_device(device)
     command = [*adb, "-s", serial]
     supported = subprocess.check_output(
@@ -97,7 +97,7 @@ def run_android(project=".", *, device=None):
     if abi is None:
         raise RuntimeError(f"{serial} has no supported 64-bit Android ABI: {', '.join(supported)}")
     print(f"Building for {serial} ({abi})", flush=True)
-    apk = build_android(project, abi)
+    apk = build_android(project, abi, protect_assets=protect_assets)
     apk_arg = str(apk)
     if wsl:
         apk_arg = subprocess.check_output([*wsl, "wslpath", "-a", apk_arg], text=True).strip()

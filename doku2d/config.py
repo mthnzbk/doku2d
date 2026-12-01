@@ -31,6 +31,8 @@ class ProjectConfig:
     vsync:bool=False
     window_icon:Path|None=None
     build_icon:Path|None=None
+    protect_assets:bool=False
+    suspend_on_focus_loss:bool|None=None
     @property
     def root(self):return self.file.parent
     @property
@@ -42,7 +44,7 @@ class ProjectConfig:
                     persist_preferences=self.persist_preferences,locale=self.locale,
                     fallback_locale=self.fallback_locale,catalogs=self.catalogs,
                     physics_interpolation=self.physics_interpolation,vsync=self.vsync,
-                    window_icon=self.window_icon)
+                    window_icon=self.window_icon,suspend_on_focus_loss=self.suspend_on_focus_loss)
     @classmethod
     def load(cls,path='doku2d.toml'):
         path=Path(path).resolve()
@@ -66,6 +68,8 @@ class ProjectConfig:
         assets=local(data.get('assets',{}).get('directory',game.get('assets_folder','assets')),'assets.directory')
         output=local(build.get('directory','dist'),'build.directory')
         if assets==output or output.is_relative_to(assets) or assets.is_relative_to(output):raise ValueError('Asset and build directories must be separate')
+        protect_assets=build.get('protect_assets',False)
+        if not isinstance(protect_assets,bool):raise ValueError('build.protect_assets must be boolean')
         def integer(value,label,minimum=1):
             if not isinstance(value,int) or isinstance(value,bool) or value<minimum:raise ValueError(f'{label} must be an integer >= {minimum}')
             return value
@@ -110,6 +114,9 @@ class ProjectConfig:
         vsync=window.get('vsync',False)
         if not isinstance(vsync,bool):
             raise ValueError('window.vsync must be boolean')
+        suspend_on_focus_loss=window.get('suspend_on_focus_loss')
+        if suspend_on_focus_loss is not None and not isinstance(suspend_on_focus_loss,bool):
+            raise ValueError('window.suspend_on_focus_loss must be boolean')
         def icon(section, label):
             value = section.get('icon')
             if value is None:
@@ -128,4 +135,4 @@ class ProjectConfig:
                    local(storage,'storage.directory') if storage else None,window_size,scale_mode,
                    local(theme,'ui.theme') if theme else None,debug_enabled,
                    None if debug_key is False else debug_key,persist_preferences,locale,fallback_locale,catalogs,
-                   physics_interpolation,vsync,window_icon,build_icon)
+                   physics_interpolation,vsync,window_icon,build_icon,protect_assets,suspend_on_focus_loss)

@@ -1,13 +1,14 @@
 """A label that follows input bindings and the active input device."""
 from .text import Label
-from .theme import box, disk, label
+from .theme import box, disk, label, texture
 
 
 class InputHint(Label):
-    def __init__(self, action, *, caption='', name=None):
+    def __init__(self, action, *, caption='', icons=None, name=None):
         super().__init__(name)
         self.action = action
         self.caption = caption
+        self.icons = dict(icons or {})
         self.process_mode = 'always'
 
     def update(self, dt):
@@ -17,6 +18,15 @@ class InputHint(Label):
             self.text = text
 
     def render(self, target, states):
+        hint = self.input.binding_hint(self.action) if self.input is not None else None
+        image = self.icons.get(hint)
+        if image is not None:
+            image = self.game.resources.get_texture(image)
+            size = min(24, self.size.y)
+            texture(target, states, image, (2, (self.size.y-size)/2, size, size))
+            label(target, states, self, self.localize(self.caption),
+                  (size+6, 0, max(0, self.size.x-size-6), self.size.y))
+            return
         if not self.text.startswith('Gamepad '):
             super().render(target, states)
             return

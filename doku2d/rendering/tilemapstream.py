@@ -20,12 +20,12 @@ class TileMapChunk:
     entities: tuple = ()
 
 
-def _read_region(root, chunk_size, origin, size):
+def _read_region(root, chunk_size, origin, size, *, resources):
     cx, cy = (value // width for value, width in zip(origin, chunk_size))
     for extension in ('.tmj', '.tmx'):
         path = root / f'{cx}_{cy}{extension}'
-        if path.is_file():
-            return TiledParser.parse(path)
+        if resources.is_file(path):
+            return TiledParser.parse(path, resources=resources)
     return None
 
 
@@ -397,7 +397,7 @@ class TileMapStream(Entity):
     def on_added(self):
         if self._directory is not None:
             root = self.game.resources.resolve(self._directory)
-            self._prepare = partial(_read_region, root, self._chunk_size)
+            self._prepare = partial(_read_region, root, self._chunk_size, resources=self.game.resources)
         self.game._tilemap_streams[self] = None
         self.refresh()
 

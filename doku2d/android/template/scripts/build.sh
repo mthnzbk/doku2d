@@ -154,6 +154,16 @@ with (target / "gradle.properties").open("a", encoding="utf-8") as properties:
         escaped = "".join("\\u" + units[i:i+2].hex() for i in range(0, len(units), 2))
         properties.write(f"\n{key}={escaped}\n")
 PY
+if [[ -f "$INPUT/asset-root.txt" ]]; then
+    # Build the pack-specific reader separately. No generated key is copied to
+    # the shared native CMake cache or to the Gradle project.
+    "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/${HOST}24-clang" \
+        -shared -fPIC -O2 -s -Wl,-z,max-page-size=16384 \
+        -I"$PREFIX/include/python3.13" -I"$PREFIX/include" \
+        "$INPUT/asset-reader/_assets_native.c" \
+        -L"$PREFIX/lib" -lpython3.13 -lcrypto \
+        -o "$STAGED/protected-asset-reader.so"
+fi
 python3 "$PROJECT/scripts/package_runtime.py" --prefix "$PREFIX" \
     --native "$NATIVE_BUILD" --pysfml "$PSF" --abi "$ABI" \
     --input "$INPUT" --physics "$PHYSICS" \

@@ -107,7 +107,7 @@ class TiledTests(unittest.TestCase):
         with self.assertRaises(ValueError): TiledParser.parse(self.write('map.tmj',raw))
         raw['layers'][0]['data'] = [1,50]
         with self.assertRaises(ValueError): TiledParser.parse(self.write('map.tmj',raw))
-        raw['orientation'] = 'isometric'
+        raw['orientation'] = 'hexagonal'
         with self.assertRaises(NotImplementedError): TiledParser.parse(self.write('map.tmj',raw))
 
 

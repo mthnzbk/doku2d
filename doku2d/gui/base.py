@@ -43,6 +43,7 @@ class Control(Entity):
         self._anchor = None
         self._offset = Vector2(0, 0)
         self._layout = None
+        self.use_safe_area = True
         self.focusable = False
         self.show_focus = False
         self.mouse_filter = "stop"
@@ -123,8 +124,9 @@ class Control(Entity):
             self._fit_caption()
         if self.anchor is not None and self._layout is None and self.game is not None:
             x, y = self.anchor.value
-            self.position = (self.game.size.x*x-self.size.x*x+self.offset.x,
-                             self.game.size.y*y-self.size.y*y+self.offset.y)
+            left, top, width, height = self.game.safe_area if self.use_safe_area else (0,0,*self.game.size)
+            self.position = (left+(width-self.size.x)*x+self.offset.x,
+                             top+(height-self.size.y)*y+self.offset.y)
 
     @property
     def font(self):

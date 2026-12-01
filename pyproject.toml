@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "doku2d"
-version = "1.0.0rc3"
+version = "1.0.0rc4"
 description = "Python için kod odaklı 2D oyun framework'ü"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -22,6 +22,7 @@ classifiers = [
 
 [project.optional-dependencies]
 build = ["nuitka>=2.6"]
+protection = ["cryptography>=42", "setuptools>=77", "ziglang>=0.15,<0.16; sys_platform == 'win32'"]
 
 [project.scripts]
 doku2d = "doku2d.cli:main"
@@ -31,5 +32,5 @@ where = ["."]
 include = ["doku2d", "doku2d.*"]
 
 [tool.setuptools.package-data]
-doku2d = ["assets/LICENSE", "assets/fonts/*", "assets/icon.png", "assets/icon.ico", "cli/template/*", "cli/template/.gitignore", "cli/template/assets/*"]
+doku2d = ["_assets_native.c", "assets/LICENSE", "assets/fonts/*", "assets/icon.png", "assets/icon.ico", "cli/template/*", "cli/template/.gitignore", "cli/template/assets/*"]
 "doku2d.android" = ["template/*", "template/scripts/*", "template/native/*", "template/app/*", "template/app/src/main/*.xml", "template/app/src/main/java/org/doku2d/pysfmldemo/*.java", "template/project/*.xml", "template/project/res/values/*.xml"]

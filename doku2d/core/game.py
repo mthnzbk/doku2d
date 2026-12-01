@@ -6,7 +6,8 @@ import re
 import os
 import sys
 from math import isfinite
-from sfml.graphics import Color, Image, Rect, RenderStates, Sprite, View
+from time import perf_counter, sleep
+from sfml.graphics import Color, Image, Rect, RenderStates, Sprite, Transform, View
 from sfml.system import Clock, Vector2
 from sfml.window import Event, VideoMode
 from .canvas import Canvas
@@ -27,17 +28,34 @@ class Game:
     object_removed = Signal()
     updated = Signal()
     physics_updated = Signal()
+    suspending = Signal()
+    resumed = Signal()
 
     def __init__(self, title="Doku2D", size=(960, 540), *, fps_limit=60,
                  physics_fps=60, services=None, project_root=None, asset_root=None,
                  save_dir=None, app_id=None, window_size=None, scale_mode="fit",
                  bar_color=Color.BLACK, theme=None, debug=False, debug_key=Key.F3,
                  persist_preferences=False, locale="en", fallback_locale="en", catalogs=None,
-                 physics_interpolation=False, vsync=False, window_icon=None):
+                 physics_interpolation=False, vsync=False, window_icon=None, suspend_on_focus_loss=None):
         self._window = None
         self._closed = False
         self._running = True
         self._paused = False
+        self._suspended = False
+        self._resume_frame = False
+        self.suspend_on_focus_loss = sys.platform == 'android' if suspend_on_focus_loss is None else bool(suspend_on_focus_loss)
+        self.time_scale = 1
+        self._tasks = {}
+        self._android_bridge = None
+        self._safe_insets = (0, 0, 0, 0)
+        self._edge_touches = set()
+        if sys.platform == 'android':
+            try:
+                import _android_bridge
+            except ImportError:
+                pass
+            else:
+                self._android_bridge = _android_bridge
         self._objects = {}
         self._pending = {}
         self._scopes = set()
@@ -47,6 +65,7 @@ class Game:
         self.batching = True
         self.culling = True
         self._sprite_batches = WeakKeyDictionary()
+        self._mask_passes = WeakKeyDictionary()
         self._screen_notifiers = {}
         self._tilemap_streams = {}
         self._window_size = None
@@ -71,6 +90,8 @@ class Game:
         self._world = Canvas()
         self._project_root=Path(project_root or Path.cwd()).resolve()
         self._resources=Resources(self._project_root/Path(asset_root or '.'))
+        self._resources._scope_provider = lambda: self._active_scope
+        self._resources._sound_evicted = self._sound_evicted
         self.window_icon = (Path(__file__).resolve().parents[1] / 'assets' / 'icon.png'
                             if window_icon is None else self.resources.resolve(window_icon))
         self._app_id=app_id or re.sub(r'[^A-Za-z0-9_.-]+','-',str(title)).strip('.-') or 'doku2d-game'
@@ -214,6 +235,44 @@ class Game:
             scale = int(scale)
         w, h = self.size.x * scale, self.size.y * scale
         return ((width - w) / 2, (height - h) / 2, w, h)
+
+    @property
+    def safe_area(self):
+        """Logical x, y, width and height clear of Android system edges."""
+        left, top, right, bottom = self._safe_insets
+        if not any(self._safe_insets):
+            return 0, 0, self.size.x, self.size.y
+        x, y, width, height = self.content_rect()
+        if not width or not height:
+            return 0, 0, 0, 0
+        physical_w, physical_h = self.window_size
+        x0 = min(width, max(0, left-x))*self.size.x/width
+        y0 = min(height, max(0, top-y))*self.size.y/height
+        x1 = min(width, max(0, physical_w-right-x))*self.size.x/width
+        y1 = min(height, max(0, physical_h-bottom-y))*self.size.y/height
+        return x0, y0, max(0,x1-x0), max(0,y1-y0)
+
+    def _poll_activity(self):
+        bridge = self._android_bridge
+        if bridge is None:
+            return
+        if hasattr(bridge, 'safe_insets'):
+            self._safe_insets = bridge.safe_insets()
+        if self.suspend_on_focus_loss and hasattr(bridge, 'game_foreground'):
+            self._suspend(not bridge.game_foreground())
+
+    def _system_touch(self, event):
+        if event.type == Event.TOUCH_BEGAN and any(self._safe_insets):
+            left, top, right, bottom = self._safe_insets
+            w, h = self.window_size
+            x, y = event.position
+            if not (left <= x < w-right and top <= y < h-bottom):
+                self._edge_touches.add(event.finger)
+        if event.finger not in self._edge_touches:
+            return False
+        if event.type == Event.TOUCH_ENDED:
+            self._edge_touches.discard(event.finger)
+        return True
 
     def window_to_screen(self, point, *, output_size=None, allow_outside=False):
         """Convert a physical window pixel to logical screen coordinates."""
@@ -411,6 +470,60 @@ class Game:
     def create_scope(self):
         return EntityScope(self)
 
+    @property
+    def time_scale(self):
+        """Speed of simulation and world objects. Screen-space updates use real time."""
+        return self._time_scale
+
+    @time_scale.setter
+    def time_scale(self, value):
+        if not isfinite(value) or value < 0:
+            raise ValueError('Time scale must be finite and nonnegative')
+        self._time_scale = float(value)
+
+    @property
+    def suspended(self):
+        return self._suspended
+
+    def _suspend(self, value):
+        if self.suspended == value:
+            return
+        self._suspended = value
+        self._accumulator = 0.0
+        self._resume_frame = not value
+        self.input.clear()
+        self._edge_touches.clear()
+        for obj in self.objects:
+            if getattr(obj, '_is_audio_player', False):
+                obj._audio_update(suspended=value or not obj.can_process())
+        (self.suspending if value else self.resumed).emit()
+
+    def spawn(self, coroutine, *, scope=None):
+        """Schedule an async gameplay function on the main loop."""
+        from .tasks import GameTask
+
+        scope = scope or self._active_scope
+        task = GameTask(self, coroutine, scope)
+        if self.closed or scope is not None and (scope.closed or scope.game is not self):
+            task.cancel()
+            raise ValueError('A task needs a running game and open local scope')
+        self._tasks[task] = None
+        return task
+
+    def wait(self, seconds=0, *, unscaled=False):
+        """Wait at least one frame, optionally using elapsed real time."""
+        from .tasks import _Wait
+
+        return _Wait(seconds=seconds, unscaled=unscaled)
+
+    def wait_signal(self, signal):
+        """Wait for a Signal and return its positional and keyword arguments."""
+        from .tasks import _Wait
+
+        if not isinstance(signal, Signal):
+            raise TypeError('Expected a Signal')
+        return _Wait(signal=signal)
+
     def transition(self, build, *, old_scope=None, preload=(), prepare=None,
                    fade_out=.25, fade_in=.25, loading_text='Loading'):
         """Fade out, prepare assets, build a new scope, and fade back in."""
@@ -437,6 +550,10 @@ class Game:
             yield
         finally:
             self._active_scope = previous
+
+    def _sound_evicted(self, sound):
+        if self._audio is not None:
+            self._audio._discard_effects(sound)
 
     def add(self, source, *, canvas=None, persistent=False, scope=None):
         if self.closed:
@@ -625,7 +742,7 @@ class Game:
         finally:
             self._flushing = False
 
-    def _process(self, method, dt, signal):
+    def _process(self, method, dt, signal, unscaled_dt=None):
         default = getattr(Entity, method)
         frame_update = method == "update"
         self._dispatching += 1
@@ -637,15 +754,20 @@ class Game:
                 has_update = getattr(cls, method) is not default or method in obj.__dict__
                 if not (has_advance or has_update) or obj.game is not self or obj in self._removing or not obj.can_process():
                     continue
+                real_time = unscaled_dt is not None and (getattr(obj, '_is_control', False)
+                                                        or obj.canvas is not None and obj.canvas.screen_space)
+                elapsed = unscaled_dt if real_time else dt
+                if not real_time and not elapsed and unscaled_dt and not self.time_scale:
+                    continue
                 if obj.scope is self._active_scope:
                     if has_advance:
-                        obj._advance(dt)
-                    getattr(obj, method)(dt)
+                        obj._advance(elapsed)
+                    getattr(obj, method)(elapsed)
                 else:
                     with self._using_scope(obj.scope):
                         if has_advance:
-                            obj._advance(dt)
-                        getattr(obj, method)(dt)
+                            obj._advance(elapsed)
+                        getattr(obj, method)(elapsed)
         finally:
             self._dispatching -= 1
             self.flush_deferred()
@@ -655,6 +777,13 @@ class Game:
             raise RuntimeError("Game is closed")
         if not isfinite(dt) or dt < 0:
             raise ValueError("Delta time must be finite and nonnegative")
+        if self.suspended:
+            return
+        if self._resume_frame:
+            dt = 0
+            self._resume_frame = False
+        self.input._gestures.update()
+        self.input._update_vibrations()
         if self.resources._pending_preloads:
             with self.debug._measure('streaming'):
                 self.resources.update_preloads()
@@ -670,7 +799,8 @@ class Game:
             self.debug._sample(dt)
         dt = min(dt,0.25)
         step = 1/self.physics_fps
-        self._accumulator += dt
+        world_dt = min(dt * self.time_scale, .25)
+        self._accumulator += world_dt
         try:
             steps = int((self._accumulator+step*1e-9)/step)
             if steps:
@@ -682,11 +812,13 @@ class Game:
                         self._accumulator = max(0, self._accumulator-step)
             if self.running:
                 with self.debug._measure('update'):
-                    self._process("update", dt, self.updated)
+                    self._process("update", world_dt, self.updated, dt)
+                    for task in tuple(self._tasks):
+                        task._step(0 if self.paused else world_dt, dt)
                     # Resolve followers after gameplay, independently of registration order.
                     for obj in self.objects:
                         if hasattr(obj, "_camera_update") and obj.can_process():
-                            obj._camera_update(dt)
+                            obj._camera_update(world_dt)
                     if self._tilemap_streams:
                         with self.debug._measure('streaming'):
                             for stream in tuple(self._tilemap_streams):
@@ -697,10 +829,12 @@ class Game:
                             obj._listener_update()
                     if self._audio is not None:
                         self._audio._update_ducking(dt)
+                        self._audio._update_reverb(dt)
                     for obj in self.objects:
                         if getattr(obj, "_is_audio_player", False):
                             obj._audio_update(suspended=not obj.can_process())
         finally:
+            self.input._gestures.end_frame()
             self.input._end_frame()
 
     def _fixed_update(self, step):
@@ -782,16 +916,17 @@ class Game:
             view.rotation = camera.view_rotation
         return view
 
-    def _draw_canvas_objects(self, target, objects, canvas, *, batch_owner=None):
+    def _draw_canvas_objects(self, target, objects, canvas, *, batch_owner=None, view=None):
         from ..rendering.batching import SpriteBatch, sprite_source, supports_pose
         from ..rendering.culling import ViewCuller, affine, pose
 
-        view = self.make_view(canvas)
+        view_override = view is not None
+        view = self.make_view(canvas) if view is None else view
         batch = None
         known_pose = batch_owner is None or supports_pose(batch_owner)
         culler = ViewCuller(view) if self.culling and known_pose else None
         group = affine(pose(batch_owner)) if culler is not None and batch_owner is not None else None
-        if self.batching and known_pose:
+        if self.batching and known_pose and not canvas.pixel_snap and not view_override:
             owner = canvas if batch_owner is None else batch_owner
             batch = self._sprite_batches.get(owner)
             if batch is None:
@@ -813,16 +948,39 @@ class Game:
                     batch.flush()
                 target.view = view
                 shader = obj.material._resolve(self.resources) if obj.material is not None else None
-                states = RenderStates(transform=obj.render_transform, shader=shader)
-                if getattr(obj, '_is_control', False) and self._ui:
-                    self._ui.draw(obj, target, states)
+                transform = obj.render_transform
+                if canvas.pixel_snap:
+                    origin = transform.transform_point((0,0))
+                    ndc = view.transform.transform_point(origin)
+                    size = target.size
+                    snapped = target.map_pixel_to_coords((round((ndc.x+1)*size.x/2),
+                                                          round((1-ndc.y)*size.y/2)), view)
+                    adjustment = Transform()
+                    adjustment.translate(snapped-origin)
+                    adjustment.combine(transform)
+                    transform = adjustment
+                states = RenderStates(transform=transform, shader=shader)
+                if obj.mask is None:
+                    self._draw_entity(obj, target, states)
                 else:
-                    obj.render(target, states)
+                    from ..rendering.mask import _MaskPass
+
+                    effect = self._mask_passes.get(obj)
+                    if effect is None:
+                        effect = self._mask_passes[obj] = _MaskPass(self)
+                    with self._using_scope(obj.scope):
+                        effect.render(target, obj.mask, transform, lambda surface: self._draw_entity(obj, surface, states))
             if batch is not None:
                 batch.flush()
         finally:
             if batch is not None:
                 batch.end()
+
+    def _draw_entity(self, obj, target, states):
+        if getattr(obj, '_is_control', False) and self._ui:
+            self._ui.draw(obj, target, states)
+        else:
+            obj.render(target, states)
 
     def create_render_texture(self, size=None):
         """Create an SFML render texture included in this game's debug draw count."""
@@ -840,7 +998,7 @@ class Game:
         finally:
             self.debug._counting_draws = False
         self.debug._last_draw_calls = self.debug._working_draw_calls
-        if target is not self.window:
+        if self.window is None:
             self.debug._publish_profile()
 
     def _render_frame(self, target):
@@ -926,6 +1084,17 @@ class Game:
     def handle_event(self, event):
         self._dispatching += 1
         try:
+            kind = getattr(event, 'type', None)
+            activity = self._android_bridge is not None and hasattr(self._android_bridge, 'game_foreground')
+            if kind == Event.LOST_FOCUS:
+                self._edge_touches.clear()
+            if kind == Event.LOST_FOCUS and self.suspend_on_focus_loss and not activity:
+                self._suspend(True)
+            elif kind == Event.GAINED_FOCUS and self.suspended and not activity:
+                self._suspend(False)
+            touch = kind in (Event.TOUCH_BEGAN, Event.TOUCH_MOVED, Event.TOUCH_ENDED)
+            if touch and self._system_touch(event):
+                return True
             self.input._note_device(event)
             if self.input._consume_capture_event(event):
                 if event.type == Event.KEY_RELEASED:
@@ -935,6 +1104,8 @@ class Game:
                 self.input._handle_event(event, consumed=True)
                 return True
             consumed = self._ui is not None and self._ui.handle_event(event)
+            if touch and self.input._gestures.event(event, self.window_to_screen(event.position), consumed=consumed):
+                consumed = True
             self.input.set_gui_captured(self._ui is not None and self._ui.keyboard_captured)
             self.input._handle_event(event,consumed=consumed)
             if consumed:
@@ -959,6 +1130,8 @@ class Game:
             return
         self._closed = True
         self.quit()
+        for task in tuple(self._tasks):
+            task.cancel()
         for scope in tuple(self._scopes):
             scope._disconnect()
         self._scopes.clear()
@@ -999,7 +1172,7 @@ class Game:
         try:
             # Android gets its launcher icon directly from the APK resources.
             if sys.platform != "android":
-                icon = Image.from_file(str(self.resources.resolve(self.window_icon)))
+                icon = self.resources._native_asset(Image, self.resources.resolve(self.window_icon))
                 self.window.set_icon(int(icon.width), int(icon.height), bytes(icon.pixels))
             self._apply_frame_pacing()
             for obj in objects:
@@ -1008,21 +1181,28 @@ class Game:
             while self.window.is_open and self.running:
                 if max_frames is not None and frames >= max_frames:
                     break
+                frame_started = perf_counter() if self.debug.enabled and self.debug.show_profile else None
                 with self.debug._measure('events'):
+                    self._poll_activity()
                     for event in self.window.events:
                         if event.type == Event.CLOSED:
                             self.quit()
                         self.handle_event(event)
                 if not self.running:
                     break
-                self.update(clock.restart().seconds)
+                dt = clock.restart().seconds
+                if self.suspended:
+                    sleep(.01)
+                    continue
+                self.update(dt)
                 if not self.running:
                     break
                 self.window.clear(self.clear_color)
                 self.render(self.window)
                 with self.debug._measure('present'):
                     self.window.display()
-                self.debug._publish_profile()
+                frame_ms = (perf_counter() - frame_started) * 1000 if frame_started is not None else None
+                self.debug._publish_profile(frame_ms)
                 frames += 1
         finally:
             try:

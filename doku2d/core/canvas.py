@@ -11,6 +11,7 @@ class Canvas:
         self.screen_space = screen_space
         self.parallax = parallax
         self.y_sort = y_sort
+        self.pixel_snap = False
         self._ambient=Color.WHITE
         self._light_mask=1
         self._material = None
@@ -65,6 +66,15 @@ class Canvas:
     @y_sort.setter
     def y_sort(self, value):
         self._y_sort = bool(value)
+
+    @property
+    def pixel_snap(self):
+        """Align draw origins to logical pixels without moving game entities."""
+        return self._pixel_snap
+
+    @pixel_snap.setter
+    def pixel_snap(self, value):
+        self._pixel_snap = bool(value)
 
     @property
     def ambient(self):return Color(self._ambient.r,self._ambient.g,self._ambient.b,self._ambient.a)

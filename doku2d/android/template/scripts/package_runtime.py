@@ -52,7 +52,12 @@ with zipfile.ZipFile(runtime, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         root = a.input / tree
         for path in root.rglob("*"):
             if path.is_file():
-                archive.write(path, f"{tree}/" + path.relative_to(root).as_posix())
+                archive.write(path, f"{tree}/" + path.relative_to(root).as_posix(),
+                              compress_type=zipfile.ZIP_STORED if path.suffix == ".dpk" else zipfile.ZIP_DEFLATED)
+    reader = a.project / "protected-asset-reader.so"
+    if reader.is_file():
+        asset_root = (a.input / "asset-root.txt").read_text(encoding="utf-8")
+        archive.write(reader, f"game/{asset_root}/_doku2d_assets.so")
     archive.write(a.physics / "_cffi_backend.so", "site-packages/_cffi_backend.so")
     for path in (a.physics / "pymunk").rglob("*"):
         if path.is_file():

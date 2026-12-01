@@ -46,6 +46,22 @@ class EntityScope:
         self._require_open()
         self.game._schedule(self._invoke, callback, *args, **kwargs)
 
+    def spawn(self, coroutine):
+        """Run a game coroutine and cancel it when this scope closes."""
+        return self.game.spawn(coroutine, scope=self)
+
+    def preload(self, *paths):
+        """Cache assets for this scope and release them after its last use."""
+        self._require_open()
+        with self.game._using_scope(self):
+            return self.game.resources.preload(*paths)
+
+    def preload_async(self, *paths):
+        """Prepare scoped assets using the resource loader's worker threads."""
+        self._require_open()
+        with self.game._using_scope(self):
+            return self.game.resources.preload_async(*paths)
+
     def _invoke(self, callback, /, *args, **kwargs):
         if not self.closed:
             with self.game._using_scope(self):
@@ -53,6 +69,10 @@ class EntityScope:
 
     def _disconnect(self):
         self._closed = True
+        for task in tuple(self.game._tasks):
+            if task._scope is self:
+                task.cancel()
+        self.game.resources._release_scope(self)
         for callback, signal in self._connections.items():
             signal.disconnect(callback)
         self._connections.clear()

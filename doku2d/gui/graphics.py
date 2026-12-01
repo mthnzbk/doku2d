@@ -17,6 +17,7 @@ class NinePatchRect(Control):
         self._draw_center = True
         self._region_rect = [0,0,0,0]
         self._patch_margin = [8,8,8,8]
+        self.edge_mode = 'stretch'
         self.mouse_filter = "ignore"
 
     @property
@@ -52,7 +53,33 @@ class NinePatchRect(Control):
                 region = (source_x[column],source_y[row],source_x[column+1]-source_x[column],source_y[row+1]-source_y[row])
                 rect = (dest_x[column],dest_y[row],dest_x[column+1]-dest_x[column],dest_y[row+1]-dest_y[row])
                 if region[2] > 0 and region[3] > 0 and rect[2] > 0 and rect[3] > 0:
-                    texture(target,states,self.texture,rect,region)
+                    if self.edge_mode == 'tile' and (row == 1) != (column == 1):
+                        self._draw_edge(target, states, rect, region, axis=0 if column == 1 else 1)
+                    else:
+                        texture(target,states,self.texture,rect,region)
+
+    def _draw_edge(self, target, states, rect, region, *, axis):
+        destination, source = list(rect), list(region)
+        extent = axis + 2
+        offset = 0.0
+        while offset < rect[extent]:
+            length = min(region[extent], rect[extent] - offset)
+            destination[axis] = rect[axis] + offset
+            destination[extent] = length
+            source[extent] = max(1, length)
+            texture(target, states, self.texture, destination, source)
+            offset += length
+
+    @property
+    def edge_mode(self):
+        """Stretch or repeat the edges, keeping corners and center unchanged."""
+        return self._edge_mode
+
+    @edge_mode.setter
+    def edge_mode(self, value):
+        if value not in ('stretch', 'tile'):
+            raise ValueError('Edge mode must be stretch or tile')
+        self._edge_mode = value
 
 
     @property

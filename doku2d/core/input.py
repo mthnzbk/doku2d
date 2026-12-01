@@ -1,8 +1,10 @@
 """Named actions shared by keyboard, gamepad and virtual controls."""
 from dataclasses import dataclass
 from math import hypot, isfinite
+from time import perf_counter
 from sfml.system import Vector2
 from sfml.window import Axis, Event, Keyboard
+from .gestures import _Gestures
 
 Key = Keyboard
 
@@ -71,6 +73,9 @@ class Input:
         self._capture_buttons = set()
         self._capture_axes = {}
         self._capture_text = False
+        self._gestures = _Gestures(self)
+        self._vibrations = {}
+        self.vibration_enabled = True
         self.bind("move_left",Key.A,Key.LEFT,JoyAxis("X",-1),JoyAxis("POV_X",-1))
         self.bind("move_right",Key.D,Key.RIGHT,JoyAxis("X"),JoyAxis("POV_X"))
         self.bind("move_up",Key.W,Key.UP,JoyAxis("Y",-1),JoyAxis("POV_Y",1))
@@ -124,6 +129,60 @@ class Input:
             return '—'
         name = next((name for name in dir(Key) if name.isupper() and getattr(Key, name) == binding), None)
         return name.replace('_', ' ').title() if name else str(binding)
+
+    def bind_gesture(self, action, gesture):
+        """Bind a pinch, swipe direction or long press to an action."""
+        if gesture not in self._gestures._kinds:
+            raise ValueError(f'Unknown touch gesture: {gesture}')
+        if action not in self._bindings:
+            self.bind(action)
+        self._gestures.bindings[action] = gesture
+
+    def gesture_value(self, action):
+        """Current frame's gesture value. Pinch yields a signed scale change."""
+        return self._gestures.values.get(action, 0)
+
+    @property
+    def vibration_enabled(self):
+        return self._vibration_enabled
+
+    @vibration_enabled.setter
+    def vibration_enabled(self, value):
+        self._vibration_enabled = bool(value)
+        if not self._vibration_enabled:
+            self._stop_vibrations()
+
+    def vibrate(self, duration=0.12, strength=0.55, *, device=0):
+        """Start timed device feedback and return whether a device accepted it."""
+        from .haptics import _start
+
+        if not isfinite(duration) or not 0 <= duration <= 60 or not isfinite(strength) or not 0 <= strength <= 1:
+            raise ValueError('Vibration needs a duration in [0, 60] and strength in [0, 1]')
+        if type(device) is not int or device < 0:
+            raise ValueError('Controller index must be nonnegative')
+        previous = self._vibrations.pop(device, None)
+        if previous is not None:
+            previous[1]()
+        if not self.vibration_enabled or not duration or not strength:
+            return False
+        stop = _start(duration, strength, device)
+        if stop is None:
+            return False
+        self._vibrations[device] = (perf_counter()+duration, stop)
+        return True
+
+    def _stop_vibrations(self):
+        for _, stop in self._vibrations.values():
+            stop()
+        self._vibrations.clear()
+
+    def _update_vibrations(self):
+        if self._vibrations:
+            now = perf_counter()
+            for device, (deadline, stop) in tuple(self._vibrations.items()):
+                if now >= deadline:
+                    stop()
+                    del self._vibrations[device]
 
     def push_context(self, *actions, allow_gui=False):
         """Enable only these actions and global actions until this token is popped."""
@@ -431,6 +490,8 @@ class Input:
             self._refresh()
 
     def clear(self):
+        self._gestures.clear()
+        self._stop_vibrations()
         self._pressed.clear()
         self._pending_pressed.clear()
         self._physics_pressed.clear()

@@ -10,7 +10,17 @@ from .tilecollision import geometry, properties
 def find_path(tilemap, start, goal, *, diagonal, blocked_layers, bounds, blocked,
               radius, physics, agent, ignored):
     tw, th = tilemap.tile_size
-    if bounds is None:
+    if bounds is None and tilemap.orientation == 'isometric':
+        if not tilemap.infinite and all(tilemap.map_size):
+            left = top = 0
+            right, bottom = map(int, tilemap.map_size)
+        else:
+            used = [layer.used_rect for layer in tilemap.layers.values() if layer.cells]
+            if not used:
+                return []
+            left, top = min(x for x, y, w, h in used), min(y for x, y, w, h in used)
+            right, bottom = max(x+w for x, y, w, h in used), max(y+h for x, y, w, h in used)
+    elif bounds is None:
         x, y, width, height = tilemap.bounds
         if width <= 0 or height <= 0:
             return []
@@ -64,12 +74,12 @@ def tile_occupancy(tilemap, bounds, blocked_layers, blocked=()):
             properties(shape).get('collision_enabled', True) and geometry(shape) for shape in shapes))
 
     def mark(points, transform):
-        points = [transform.transform_point(point) for point in points]
+        points = [tilemap._grid_point(*transform.transform_point(point)) for point in points]
         # Reserve every grid cell touched by the obstacle's bounds.
-        x0 = floor(min(p.x for p in points)/tw + 1e-7)
-        y0 = floor(min(p.y for p in points)/th + 1e-7)
-        x1 = max(x0+1, ceil(max(p.x for p in points)/tw - 1e-7))
-        y1 = max(y0+1, ceil(max(p.y for p in points)/th - 1e-7))
+        x0 = floor(min(x for x, _ in points) + 1e-7)
+        y0 = floor(min(y for _, y in points) + 1e-7)
+        x1 = max(x0+1, ceil(max(x for x, _ in points) - 1e-7))
+        y1 = max(y0+1, ceil(max(y for _, y in points) - 1e-7))
         obstacles.update((x, y) for y in range(max(top, y0), min(bottom, y1))
                          for x in range(max(left, x0), min(right, x1)))
 
@@ -79,7 +89,8 @@ def tile_occupancy(tilemap, bounds, blocked_layers, blocked=()):
             continue
         all_tiles = explicit or flags.get('collision_mode') == 'solid'
         transform = Entity.transform.fget(layer)
-        dx, dy = layer.position.x/tw, layer.position.y/th
+        px, py = tilemap._grid_local(0,0)
+        dx, dy = tilemap._grid_point(px+layer.position.x, py+layer.position.y)
         aligned = (layer.rotation % 360 == 0 and tuple(layer.scale) == (1, 1)
                    and dx.is_integer() and dy.is_integer())
         if layer.cells:
@@ -88,8 +99,7 @@ def tile_occupancy(tilemap, bounds, blocked_layers, blocked=()):
             else:
                 for (x, y), cell in layer.cells.items():
                     if all_tiles or solid_tile(cell):
-                        x0, y0 = x*tw, y*th
-                        mark(((x0, y0), (x0+tw, y0), (x0+tw, y0+th), (x0, y0+th)), transform)
+                        mark([tilemap._grid_local(a,b) for a,b in ((x,y),(x+1,y),(x+1,y+1),(x,y+1))], transform)
 
         if explicit or layer.collision_enabled or flags.get('collision_enabled', flags.get('collision', False)):
             for obj in layer.objects:
@@ -170,9 +180,12 @@ def _object_geometry(layer, obj, tilesets):
     w, h = obj.size
     raw = {'x': x, 'y': y, 'width': w, 'height': h, 'rotation': obj.rotation}
     if obj.tile is not None:
-        tw, th = tilesets[obj.tile.tileset].tile_size
+        tileset = tilesets[obj.tile.tileset]
+        tw, th = tileset.tile_size
         w, h = w or tw, h or th
-        raw['polygon'] = [{'x': 0, 'y': -h}, {'x': w, 'y': -h}, {'x': w, 'y': 0}, {'x': 0, 'y': 0}]
+        left = -layer.tile_map._tile_object_anchor(tileset, w)
+        right = left + w
+        raw['polygon'] = [{'x': left, 'y': -h}, {'x': right, 'y': -h}, {'x': right, 'y': 0}, {'x': left, 'y': 0}]
     elif obj.shape in ('polygon', 'polyline'):
         raw[obj.shape] = [{'x': px, 'y': py} for px, py in obj.points]
     elif obj.shape in ('point', 'ellipse', 'text'):

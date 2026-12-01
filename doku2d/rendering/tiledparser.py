@@ -51,6 +51,7 @@ class TileSetData:
     tiles: dict = field(default_factory=dict)
     transparent_color: tuple | None = None
     wangsets: tuple = ()
+    object_alignment: str = 'unspecified'
 
 
 @dataclass
@@ -83,6 +84,7 @@ class MapData:
     render_order: str = 'right-down'
     parallax_origin: tuple = (0,0)
     background_color: tuple | None = None
+    orientation: str = 'orthogonal'
 
 
 def tiled_color(value):
@@ -98,27 +100,29 @@ def tiled_color(value):
 class TiledParser:
     """TiledParser.parse('level.tmx') -> MapData suitable for TileMap(data)."""
     @classmethod
-    def parse(cls,path):
+    def parse(cls,path,*,resources=None):
         path = Path(path).resolve()
-        raw = cls._read(path)
-        if raw.get('orientation','orthogonal') != 'orthogonal':
-            raise NotImplementedError('TileMap currently renders orthogonal Tiled maps only')
+        raw = cls._read(path, resources)
+        orientation = raw.get('orientation', 'orthogonal')
+        if orientation not in ('orthogonal', 'isometric'):
+            raise NotImplementedError(f'Unsupported TileMap orientation: {orientation}')
         if raw.get('renderorder','right-down') not in ('right-down','right-up','left-down','left-up'):
             raise ValueError('Invalid Tiled render order')
         tile_size = (int(raw['tilewidth']),int(raw['tileheight']))
         if min(tile_size) <= 0: raise ValueError('Map tile size must be positive')
-        tilesets = tuple(cls._tileset(ts,path.parent) for ts in raw.get('tilesets',[]))
+        tilesets = tuple(cls._tileset(ts,path.parent,resources) for ts in raw.get('tilesets',[]))
         gids = [ts.firstgid for ts in tilesets]
         if gids != sorted(set(gids)) or any(gid < 1 for gid in gids):
             raise ValueError('Tileset firstgid values must be positive, unique and increasing')
-        layers = tuple(cls._layers(raw.get('layers',[]),path.parent,tile_size,tilesets))
+        projection = int(raw.get('height', 0)) if orientation == 'isometric' else None
+        layers = tuple(cls._layers(raw.get('layers',[]),path.parent,tile_size,tilesets,projection=projection))
         names = [layer.name for layer in layers]
         if len(names) != len(set(names)): raise ValueError('Layer paths must be unique')
         return MapData(path.stem,(int(raw.get('width',0)),int(raw.get('height',0))),tile_size,
                        layers,tilesets,cls._properties(raw,path.parent),bool(raw.get('infinite',False)),
                        raw.get('renderorder','right-down'),
                        (float(raw.get('parallaxoriginx',0)),float(raw.get('parallaxoriginy',0))),
-                       tiled_color(raw.get('backgroundcolor')))
+                       tiled_color(raw.get('backgroundcolor')),orientation)
 
     @staticmethod
     def _properties(raw,base):
@@ -132,13 +136,14 @@ class TiledParser:
         return result
 
     @classmethod
-    def _tileset(cls,raw,base):
+    def _tileset(cls,raw,base,resources=None):
         firstgid = int(raw['firstgid'])
         if 'source' in raw:
             source = (base/raw['source']).resolve()
-            raw,base = cls._read(source),source.parent
-        if raw.get('objectalignment','unspecified') not in ('unspecified','bottomleft'):
-            raise NotImplementedError('Tile objects currently require bottom-left alignment')
+            raw,base = cls._read(source, resources),source.parent
+        alignment = raw.get('objectalignment', 'unspecified')
+        if alignment not in ('unspecified', 'bottomleft', 'bottom'):
+            raise NotImplementedError('Tile objects need bottom-left or bottom-center alignment')
         image = (base/raw['image']).resolve() if raw.get('image') else None
         tw,th = int(raw['tilewidth']),int(raw['tileheight'])
         if min(tw,th) <= 0: raise ValueError('Tileset tile size must be positive')
@@ -161,7 +166,8 @@ class TiledParser:
         offset = raw.get('tileoffset',{})
         return TileSetData(raw.get('name','Tiles'),firstgid,(tw,th),image,(width,height),
                            columns,count,spacing,margin,(float(offset.get('x',0)),float(offset.get('y',0))),
-                           cls._properties(raw,base),tiles,tiled_color(raw.get('transparentcolor')),tuple(raw.get('wangsets',[])))
+                           cls._properties(raw,base),tiles,tiled_color(raw.get('transparentcolor')),
+                           tuple(raw.get('wangsets',[])), alignment)
 
     @staticmethod
     def _cell(gid,tilesets):
@@ -194,13 +200,15 @@ class TiledParser:
         return values
 
     @classmethod
-    def _layers(cls,layers,base,tile_size,tilesets,*,prefix='',offset=(0,0),parallax=(1,1),opacity=1,visible=True,tint=(255,255,255,255)):
+    def _layers(cls,layers,base,tile_size,tilesets,*,prefix='',offset=(0,0),parallax=(1,1),opacity=1,visible=True,tint=(255,255,255,255),projection=None):
         tw,th = tile_size
         for raw in layers:
             name = prefix+raw.get('name','Layer')
             kind = raw['type']
-            position = (offset[0]+float(raw.get('offsetx',0))+float(raw.get('x',0))*tw,
-                        offset[1]+float(raw.get('offsety',0))+float(raw.get('y',0))*th)
+            x, y = float(raw.get('x', 0)), float(raw.get('y', 0))
+            dx, dy = (x*tw, y*th) if projection is None else ((x-y)*tw/2, (x+y)*th/2)
+            position = (offset[0]+float(raw.get('offsetx',0))+dx,
+                        offset[1]+float(raw.get('offsety',0))+dy)
             factor = (parallax[0]*float(raw.get('parallaxx',1)),parallax[1]*float(raw.get('parallaxy',1)))
             alpha = opacity*float(raw.get('opacity',1))
             if not 0 <= alpha <= 1: raise ValueError('Layer opacity must be in [0,1]')
@@ -209,7 +217,8 @@ class TiledParser:
             tint_color = tuple(round(a*b/255) for a,b in zip(tint,tint_color))
             if kind == 'group':
                 yield from cls._layers(raw.get('layers',[]),base,tile_size,tilesets,prefix=name+'/',
-                                       offset=position,parallax=factor,opacity=alpha,visible=shown,tint=tint_color)
+                                       offset=position,parallax=factor,opacity=alpha,visible=shown,tint=tint_color,
+                                       projection=projection)
                 continue
             layer = LayerData(name,kind,offset=position,parallax=factor,opacity=alpha,visible=shown,
                               tint=tint_color,properties=cls._properties(raw,base))
@@ -224,13 +233,34 @@ class TiledParser:
                         cell = cls._cell(gid,tilesets)
                         if cell is not None: layer.cells[int(chunk['x'])+i%w,int(chunk['y'])+i//w] = cell
             elif kind == 'objectgroup':
-                layer.objects = tuple(cls._object(obj,base,tilesets,name,position,shown) for obj in raw.get('objects',[]))
+                objects = raw.get('objects', [])
+                if projection is not None:
+                    objects = [cls._project_object(obj, tw, th, projection*tw/2) for obj in objects]
+                layer.objects = tuple(cls._object(obj,base,tilesets,name,position,shown) for obj in objects)
                 layer.draw_order = raw.get('draworder','topdown')
             elif kind == 'imagelayer':
                 if raw.get('image'): layer.image = (base/raw['image']).resolve()
                 layer.repeat_x,layer.repeat_y = bool(raw.get('repeatx',False)),bool(raw.get('repeaty',False))
             else: raise NotImplementedError(f'Unsupported Tiled layer: {kind}')
             yield layer
+
+    @staticmethod
+    def _project_object(obj, tw, th, origin):
+        from .tilecollision import geometry
+
+        x, y = float(obj.get('x', 0)), float(obj.get('y', 0))
+        projected = {**obj, 'x': origin+(x-y)*tw/(2*th), 'y': (x+y)/2}
+        if any(key in obj for key in ('gid', 'point', 'text', 'template')):
+            return projected
+        parts = geometry({**obj, 'x': 0, 'y': 0})
+        if not parts:
+            return projected
+        key = 'polyline' if 'polyline' in obj else 'polygon'
+        vertices = [parts[0][1][0], *(part[1][1] for part in parts)] if key == 'polyline' else parts[0][1]
+        projected.pop('ellipse', None)
+        projected[key] = [{'x': (a-b)*tw/(2*th), 'y': (a+b)/2} for a, b in vertices]
+        projected['rotation'] = 0
+        return projected
 
     @classmethod
     def _object(cls,raw,base,tilesets,layer,offset,visible):
@@ -244,9 +274,10 @@ class TiledParser:
                          cls._cell(raw.get('gid',0),tilesets),cls._properties(raw,base),layer,raw.get('text'))
 
     @classmethod
-    def _read(cls,path):
+    def _read(cls,path,resources=None):
+        data = resources.read_bytes(path) if resources is not None else path.read_bytes()
         if path.suffix.lower() in ('.tmx','.tsx'):
-            root = ET.parse(path).getroot()
+            root = ET.fromstring(data)
             if root.tag == 'map':
                 data = cls._attrs(root)
                 data['layers'] = [cls._xml_layer(child) for child in root if child.tag in ('layer','objectgroup','imagelayer','group')]
@@ -255,7 +286,7 @@ class TiledParser:
                 return data
             if root.tag == 'tileset': return cls._xml_tileset(root)
             raise ValueError('Expected a Tiled map or tileset')
-        with path.open(encoding='utf-8-sig') as stream: return json.load(stream)
+        return json.loads(data.decode('utf-8-sig'))
 
     @staticmethod
     def _attrs(element):

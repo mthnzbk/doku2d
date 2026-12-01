@@ -28,6 +28,7 @@ class Entity(Object):
         self._pending_game = None
         self._canvas = None
         self._material = None
+        self._mask = None
         self._scope = None
         self._screen_blocks = None
         self._canvas_group = None
@@ -73,6 +74,19 @@ class Entity(Object):
     def material(self, value):
         from ..rendering.shader import checked_material
         self._material = checked_material(value)
+
+    @property
+    def mask(self):
+        """Optional local CircleMask, PolygonMask or TextureMask."""
+        return self._mask
+
+    @mask.setter
+    def mask(self, value):
+        from ..rendering.mask import _Mask
+
+        if value is not None and not isinstance(value, _Mask):
+            raise TypeError('Expected a drawing mask or None')
+        self._mask = value
 
     @property
     def canvas(self):

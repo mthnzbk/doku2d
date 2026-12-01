@@ -58,13 +58,15 @@ def _executable_name(config):
     return config.app_id + ('.exe' if os.name == 'nt' else '.bin')
 
 
-def standalone_command(config, *, output_dir=None):
+def standalone_command(config, *, output_dir=None, protect_assets=None):
+    if protect_assets is None:
+        protect_assets = config.protect_assets
     command = [sys.executable, '-m', 'nuitka', '--standalone',
                '--include-package=doku2d', '--include-package-data=doku2d', '--include-package-data=sfml',
                f'--output-dir={output_dir or config.output}',
                f'--output-filename={_executable_name(config)}',
                f'--include-data-files={config.file}={config.file.name}']
-    if config.assets.is_dir():
+    if config.assets.is_dir() and not protect_assets:
         relative = config.assets.relative_to(config.root).as_posix()
         command.append(f'--include-data-dir={config.assets}={relative}')
     data_files = {}
@@ -89,9 +91,11 @@ def standalone_command(config, *, output_dir=None):
     return command
 
 
-def build_project(project='.'):
+def build_project(project='.', *, protect_assets=None):
     """Compile a project with Nuitka and publish its standalone application."""
     config = ProjectConfig.load(project)
+    if protect_assets is None:
+        protect_assets = config.protect_assets
     if not config.entry.is_file():
         raise FileNotFoundError(f'Missing game entry: {config.entry}')
     output = config.output / f'{config.app_id}.dist'
@@ -107,11 +111,21 @@ def build_project(project='.'):
     config.output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=config.output, prefix='.nuitka-') as work:
         stage = Path(work)
-        command = standalone_command(config, output_dir=stage)
+        if protect_assets:
+            from ..core.asset_pack import pack_assets, build_desktop_reader
+            if config.entry.is_relative_to(config.assets):
+                raise ValueError('The Python entry file must be outside the protected asset directory.')
+            protected = stage / 'protected-assets'
+            private = stage / 'asset-reader'
+            pack_assets(config.assets, protected, config.app_id, private)
+            build_desktop_reader(private, protected)
+        command = standalone_command(config, output_dir=stage, protect_assets=protect_assets)
         subprocess.run(command, cwd=config.root, env=_build_environment(config), check=True)
         packages = [folder for folder in stage.glob('*.dist') if (folder / binary.name).is_file()]
         if len(packages) != 1:
             raise RuntimeError(f'Nuitka did not produce the expected executable {binary.name}')
+        if protect_assets:
+            shutil.copytree(protected, packages[0] / config.assets.relative_to(config.root), dirs_exist_ok=True)
         previous = stage / 'previous'
         check_destination()
         if output.exists():
@@ -179,11 +193,13 @@ def main(argv=None):
     run.add_argument('--project', default='.')
     run.add_argument('--frames', type=int)
     run.add_argument('--device', help='Android device serial')
+    run.add_argument('--protect-assets', action='store_true', default=None, help='Encrypt assets in the Android test build')
     build = commands.add_parser('build', help='Build a desktop application, Android APK or release AAB')
     build.add_argument('target', nargs='?', choices=('android',))
     build.add_argument('variant', nargs='?', choices=('release',), help='Sign an Android release bundle')
     build.add_argument('--project', default='.')
     build.add_argument('--abi', choices=('arm64-v8a', 'x86_64'), help='Android processor architecture')
+    build.add_argument('--protect-assets', action='store_true', default=None, help='Encrypt project assets into a .dpk')
     atlas = commands.add_parser('atlas', help='Pack PNG files into a sprite atlas')
     atlas.add_argument('directory')
     atlas.add_argument('--output')
@@ -197,9 +213,9 @@ def main(argv=None):
                 if args.frames is not None:
                     run.error('--frames is available on desktop')
                 from ..android.run_android import run_android
-                return run_android(args.project, device=args.device)
-            if args.device is not None:
-                run.error('--device requires the android target')
+                return run_android(args.project, device=args.device, protect_assets=args.protect_assets)
+            if args.device is not None or args.protect_assets:
+                run.error('--device and --protect-assets require the android target')
             return run_project(args.project, arguments=['--frames', str(args.frames)]
                                if args.frames is not None else [])
         if args.command == 'atlas':
@@ -207,11 +223,12 @@ def main(argv=None):
             return 0
         if args.target == 'android':
             from ..android.build_android import build_android
-            print(build_android(args.project, args.abi or 'arm64-v8a', release=args.variant == 'release'))
+            print(build_android(args.project, args.abi or 'arm64-v8a', release=args.variant == 'release',
+                                protect_assets=args.protect_assets))
             return 0
         if args.abi:
             build.error('--abi requires the android target')
-        print(build_project(args.project))
+        print(build_project(args.project, protect_assets=args.protect_assets))
         return 0
     except (OSError,ValueError,RuntimeError,subprocess.CalledProcessError) as error:
         parser.exit(1,f'doku2d: {error}\n')

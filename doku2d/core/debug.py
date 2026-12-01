@@ -1,11 +1,14 @@
 """Optional in-engine diagnostics, independent of game content and UI focus."""
 from collections import deque
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from math import cos, isfinite, sin, tau
 from time import perf_counter
 
 from sfml.graphics import Color, PrimitiveType, RectangleShape, Text, Vertex, VertexArray
 from sfml.window import Event, Keyboard
+
+from .storage import SaveStore
 
 
 class DebugOverlay:
@@ -114,8 +117,26 @@ class DebugOverlay:
         """Draw submissions to game-managed targets in the last frame."""
         return self._last_draw_calls
 
+    def save_profile(self):
+        """Export up to 600 completed frames to a new JSON file and return its path."""
+        if not self.enabled or not self.show_profile or not self._profile_history:
+            raise RuntimeError('Run a frame with debug profiling enabled before saving a profile')
+        now = datetime.now(timezone.utc)
+        frames = list(self._profile_history)
+        report = {
+            'version': 1,
+            'recorded_at': now.isoformat(),
+            'slowest_frame': max(frames, key=lambda frame: frame['frame_ms'])['frame'],
+            'frames': frames,
+        }
+        store = SaveStore(self._game.saves.root / 'profiles')
+        return store.save(now.strftime('frames-%Y%m%d-%H%M%S-%f'), report)
+
     def _reset_profile(self):
         self._frame_intervals = deque(maxlen=120)
+        self._profile_history = deque(maxlen=600)
+        self._profile_frame = 0
+        self._profile_message = ''
         self._working_profile = dict.fromkeys(self._profile_sections, 0.0)
         self._last_profile = self._working_profile.copy()
         self._working_queries = self._last_queries = 0
@@ -138,12 +159,21 @@ class DebugOverlay:
                 # Nested sections have already recorded their exclusive time.
                 profile[section] += max(0, elapsed - (sum(profile.values()) - previous))
 
-    def _publish_profile(self):
+    def _publish_profile(self, frame_ms=None):
         if self.enabled and self.show_profile:
             self._last_profile = self._working_profile
             self._last_queries = self._working_queries
             self._working_profile = dict.fromkeys(self._profile_sections, 0.0)
             self._working_queries = 0
+            if frame_ms is not None:
+                self._profile_frame += 1
+                self._profile_history.append({
+                    'frame': self._profile_frame,
+                    'frame_ms': frame_ms,
+                    'sections_ms': self._last_profile,
+                    'draw_calls': self.draw_calls,
+                    'path_queries': self.path_queries,
+                })
 
     def toggle(self):
         self.visible = not self.visible
@@ -165,7 +195,16 @@ class DebugOverlay:
             return False
         if event.type == Event.KEY_PRESSED:
             if not self._held:
-                self.toggle()
+                if self.show_profile and getattr(event, 'shift', False):
+                    try:
+                        path = self.save_profile()
+                        self._profile_message = f'Profile saved: {path.name}'
+                        print(f'Frame profile saved to {path}')
+                    except (OSError, ValueError, RuntimeError) as error:
+                        self._profile_message = f'Profile save failed: {error}'
+                        print(self._profile_message)
+                else:
+                    self.toggle()
             self._held = True
         else:
             self._held = False
@@ -257,6 +296,11 @@ class DebugOverlay:
                       f'Streaming: {times["streaming"]:.2f} ms  Events: {times["events"]:.2f} ms',
                       f'Draw: {times["render"]:.2f} ms  Present: {times["present"]:.2f} ms',
                       f'A*: {times["navigation"]:.2f} ms ({self.path_queries})  Peak: {self.peak_frame_ms:.1f} ms']
+            if self.key is not None:
+                key_name = getattr(self.key, 'name', 'debug key')
+                lines.append(f'Shift+{key_name}: Save frame profile')
+            if self._profile_message:
+                lines.append(self._profile_message)
         text = Text(self._font, '\n'.join(lines), 13)
         backdrop = RectangleShape((text.local_bounds.size.x + 20, text.local_bounds.size.y + 20))
         backdrop.position = (8, 8)

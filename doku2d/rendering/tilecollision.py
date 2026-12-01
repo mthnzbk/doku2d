@@ -59,18 +59,24 @@ class TileCollisions:
     @property
     def bodies(self):return tuple(body for bodies in self._generated.values() for body in bodies)
 
-    def _remove(self,name):
-        for body in self._generated.pop(name,()):
+    def _remove(self,key):
+        for body in self._generated.pop(key,()):
             game=body.game or body._pending_game
             if game is not None and not game.closed:game.remove(body)
-        self._keys.pop(name,None)
 
     def clear(self):
-        for name in tuple(self._generated):self._remove(name)
+        for key in tuple(self._generated):self._remove(key)
+        self._keys.clear()
 
     def _settings(self,layer,*sources):
         result={'collision_layer':1,'collision_mask':0xffffffff,'friction':.7,'elasticity':0,'one_way':False}
         for source in (layer.properties,*sources):
+            if 'physics_material' in source:
+                name = source['physics_material']
+                material = self.tilemap._physics_materials.get(name)
+                if material is None:
+                    raise ValueError(f'Unknown physics material: {name}')
+                result.update(friction=material.friction, elasticity=material.elasticity)
             for key in result:
                 if key in source:result[key]=source[key]
         return result
@@ -102,13 +108,14 @@ class TileCollisions:
         w,h=w or gw,h or gh
         sx,sy=w/gw,h/gh
         outw,outh=(h,w) if cell.transpose else (w,h)
+        anchor = self.tilemap._tile_object_anchor(ts, outw)
         angle=radians(obj.rotation);c,s=cos(angle),sin(angle)
         def transform(point):
             x,y=point[0]*sx,point[1]*sy
             if cell.transpose:x,y=y,x
             if cell.flip_h:x=outw-x
             if cell.flip_v:y=outh-y
-            x+=ts.offset.x*sx;y+=ts.offset.y*sy-outh
+            x+=ts.offset.x*sx-anchor;y+=ts.offset.y*sy-outh
             return (obj.position[0]-layer.position.x+x*c-y*s,
                     obj.position[1]-layer.position.y+x*s+y*c)
         objects=tile.get('objectgroup',{}).get('objects',[])
@@ -121,21 +128,26 @@ class TileCollisions:
                 result+=self._body(layer,kind,[transform(p) for p in points],self._settings(layer,prop,obj.properties,childprop))
         return result
 
-    def _build(self,layer):
+    def _build(self,layer,cells,objects):
         if tuple(layer.parallax)!=(1,1):raise ValueError('Physics tile layers must have parallax=(1,1)')
         owner=self.tilemap;result=[]
         tw,th=owner._tile_size
+        iso = owner.orientation == 'isometric'
         solid_rows={}
-        for (x,y),cell in layer.cells.items():
+        for (x,y),cell in cells.items():
             ts=owner.tilesets[cell.tileset]
             tile=ts.tiles.get(cell.tile_id,{})
             prop=properties(tile)
             if prop.get('collision_enabled',True) is False:continue
-            objects=tile.get('objectgroup',{}).get('objects',[])
+            tile_shapes=tile.get('objectgroup',{}).get('objects',[])
             settings=self._settings(layer,prop)
             solid=layer.properties.get('collision_mode')=='solid' or prop.get('solid',False) or settings['one_way']
-            if solid and not objects:
-                solid_rows.setdefault((y,tuple(settings.items())),[]).append(x)
+            if solid and not tile_shapes:
+                if iso:
+                    vertices = [owner._grid_local(a,b) for a,b in ((x,y),(x+1,y),(x+1,y+1),(x,y+1))]
+                    result += self._body(layer,'polygon',vertices,settings,(x,y))
+                else:
+                    solid_rows.setdefault((y,tuple(settings.items())),[]).append(x)
                 continue
             _,region=ts.region(cell.tile_id,0)
             gw,gh=region[2:]
@@ -145,8 +157,9 @@ class TileCollisions:
                 if cell.transpose:px,py=py,px
                 if cell.flip_h:px=outw-px
                 if cell.flip_v:py=outh-py
-                return x*tw+ts.offset.x+px,y*th+th-outh+ts.offset.y+py
-            for obj in objects:
+                base_x, base_y = owner._grid_local(x,y)
+                return base_x-outw/2*iso+ts.offset.x+px,base_y+th-outh+ts.offset.y+py
+            for obj in tile_shapes:
                 objprop=properties(obj)
                 if objprop.get('collision_enabled',True) is False:continue
                 for kind,points in geometry(obj):
@@ -159,7 +172,7 @@ class TileCollisions:
                 left,right=start*tw,(last+1)*tw
                 result+=self._body(layer,'polygon',[(left,y*th),(right,y*th),(right,(y+1)*th),(left,(y+1)*th)],dict(settings),(start,y))
                 start=last=x
-        for obj in layer.objects:
+        for obj in objects:
             if obj.properties.get('collision_enabled',True) is False:continue
             if obj.tile is not None:
                 result+=self._tile_object(layer,obj)
@@ -174,16 +187,32 @@ class TileCollisions:
     def sync(self):
         owner=self.tilemap
         if owner.game is None or owner.game.closed:return
-        for name in set(self._generated)-set(owner.layers):self._remove(name)
+        for key in tuple(self._generated):
+            if key[0] not in owner.layers:
+                self._remove(key)
+        self._keys = {name: key for name, key in self._keys.items() if name in owner.layers}
         for name,layer in owner.layers.items():
             transform=layer.transform
             affine=tuple(tuple(transform.transform_point(point)) for point in ((0,0),(1,0),(0,1)))
             key=(affine,layer.collision_enabled,tuple(layer.parallax),repr(layer.properties),
-                 tuple(ts._revision for ts in owner.tilesets),tuple(owner.tile_size))
-            if key==self._keys.get(name) and name not in owner._collision_dirty:continue
-            bodies=self._build(layer) if layer.collision_enabled else []
-            self._remove(name)
-            self._generated[name]=bodies
-            self._keys[name]=key
-            for body in bodies:owner.game.add(body, persistent=owner.game._objects[owner], scope=owner.scope)
+                 tuple(ts._revision for ts in owner.tilesets),tuple(owner.tile_size),tuple(owner.chunk))
+            if key != self._keys.get(name) or name in owner._collision_dirty:
+                chunks = {chunk for layer_name, chunk in self._generated if layer_name == name}
+                if layer.collision_enabled:
+                    chunks.update(layer._chunks)
+                    if layer.objects:
+                        chunks.add(None)
+            else:
+                chunks = owner._collision_chunks_dirty.get(name, ()) if layer.collision_enabled else ()
+            for chunk in sorted(chunks, key=lambda value: (value is None, value or (0, 0))):
+                cells = layer._chunks.get(chunk, {})
+                objects = layer.objects if chunk is None else ()
+                bodies = self._build(layer, cells, objects) if layer.collision_enabled else []
+                self._remove((name, chunk))
+                if bodies:
+                    self._generated[name, chunk] = bodies
+                for body in bodies:
+                    owner.game.add(body, persistent=owner.game._objects[owner], scope=owner.scope)
+            self._keys[name] = key
         owner._collision_dirty.clear()
+        owner._collision_chunks_dirty.clear()

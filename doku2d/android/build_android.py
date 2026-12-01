@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -81,12 +82,13 @@ def _run_builder(staging, abi, *, variant, alias, passwords):
         raise RuntimeError(f"Android builds are unsupported on {sys.platform}.")
 
 
-def _stage_project(root, staging, entry, build_directory, engine, package_assets, keystore):
+def _stage_project(root, staging, entry, build_directory, engine, package_assets, keystore, protected_root=None):
     def ignore(directory, names):
         directory = Path(directory)
         return [name for name in names if name.startswith(".") or name in EXCLUDED
                 or name.lower().endswith((".pyc", ".apk", ".aab", ".whl", *KEYSTORE_EXTENSIONS))
                 or (directory / name).resolve() == build_directory
+                or (protected_root is not None and (directory / name).resolve() == protected_root)
                 or (keystore is not None and (directory / name).resolve() == keystore)
                 or (directory / name).is_symlink()]
 
@@ -98,7 +100,8 @@ def _stage_project(root, staging, entry, build_directory, engine, package_assets
         source = (root / relative).resolve()
         if source == root or not source.is_relative_to(root):
             raise ValueError(f"Android project paths must stay inside the project: {relative}")
-        if source == keystore or source.suffix.lower() in KEYSTORE_EXTENSIONS or not source.exists():
+        if (source == keystore or source.suffix.lower() in KEYSTORE_EXTENSIONS or not source.exists()
+                or protected_root is not None and source.is_relative_to(protected_root)):
             continue
         target = game / source.relative_to(root)
         if source.is_dir():
@@ -198,7 +201,7 @@ def _signing_credentials(keystore, signing):
                    KEY_PASSWORD: os.environ.get(KEY_PASSWORD) or store_password}
 
 
-def build_android(project=".", abi="arm64-v8a", *, release=False):
+def build_android(project=".", abi="arm64-v8a", *, release=False, protect_assets=None):
     if abi not in ABIS:
         raise ValueError(f"Unsupported Android ABI: {abi}")
     candidate = Path(project).resolve()
@@ -209,6 +212,12 @@ def build_android(project=".", abi="arm64-v8a", *, release=False):
     with config.open("rb") as stream:
         settings = tomllib.load(stream)
     game = settings.get("game", {})
+    build = settings.get("build", {})
+    configured_protection = build.get("protect_assets", False)
+    if not isinstance(configured_protection, bool):
+        raise ValueError("build.protect_assets must be boolean")
+    if protect_assets is None:
+        protect_assets = configured_protection
     android = settings.get("android", {})
     signing = android.get("signing", {})
     if not isinstance(signing, dict):
@@ -234,9 +243,21 @@ def build_android(project=".", abi="arm64-v8a", *, release=False):
     version_code = android.get("version_code", 1)
     if type(version_code) is not int or not 1 <= version_code <= 2_100_000_000:
         raise ValueError("Android version_code must be an integer from 1 to 2100000000.")
-    build_directory = (root / settings.get("build", {}).get("directory", "dist")).resolve()
+    build_directory = (root / build.get("directory", "dist")).resolve()
     if build_directory == root or not build_directory.is_relative_to(root):
         raise ValueError("Android build output must be a subdirectory of the project.")
+    # Localization catalog paths are relative to the packaged asset directory.
+    assets = settings.get("assets", {}).get("directory", game.get("assets_folder", "assets"))
+    asset_root = (root / assets).resolve()
+    if protect_assets:
+        if (asset_root == root or not asset_root.is_relative_to(root) or entry.is_relative_to(asset_root)
+                or config.is_relative_to(asset_root)):
+            raise ValueError("The protected asset directory must be inside the project and separate from the entry and configuration.")
+        if build_directory.is_relative_to(asset_root) or asset_root.is_relative_to(build_directory):
+            raise ValueError("Asset and build directories must be separate.")
+        pack_name = game.get("app_id", re.sub(r"[^A-Za-z0-9_.-]+", "-", root.name).strip(".-") or "doku2d-game")
+        if not isinstance(pack_name, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", pack_name) or pack_name in (".", ".."):
+            raise ValueError("game.app_id must be a simple identifier.")
     alias, passwords = _signing_credentials(keystore, signing) if release else ("", {})
     variant = "release" if release else "debug"
     extension = "aab" if release else "apk"
@@ -245,13 +266,20 @@ def build_android(project=".", abi="arm64-v8a", *, release=False):
     with tempfile.TemporaryDirectory(prefix="doku2d-", dir=output) as temporary:
         staging = Path(temporary)
         _stage_android_overrides(root, staging)
-        # Localization catalog paths are relative to the packaged asset directory.
-        assets = settings.get("assets", {}).get("directory", game.get("assets_folder", "assets"))
         resources = [config.name, entry.relative_to(root), assets, *android.get("include", [])]
         theme = settings.get("ui", {}).get("theme")
         if theme:
             resources.append(theme)
-        _stage_project(root, staging, entry.relative_to(root), build_directory, ENGINE, resources, keystore)
+        _stage_project(root, staging, entry.relative_to(root), build_directory, ENGINE, resources, keystore,
+                       asset_root if protect_assets else None)
+        if protect_assets:
+            # Run the stdlib-only pack module directly so this script still
+            # works on a builder without Doku2D or SFML installed.
+            pack_assets = runpy.run_path(str(ENGINE / "core/asset_pack.py"))["pack_assets"]
+            relative = asset_root.relative_to(root)
+            pack_assets(asset_root, staging / "game" / relative, pack_name,
+                        staging / "asset-reader", excluded=keystore)
+            (staging / "asset-root.txt").write_text(relative.as_posix(), encoding="utf-8")
         if release:
             # Keep the upload key beside staging inputs and outside the runtime archive.
             with open(staging / "release.keystore", "xb", opener=_private_file) as target:
@@ -284,9 +312,11 @@ def main(argv=None):
     parser.add_argument("variant", nargs="?", choices=("release",))
     parser.add_argument("--project", default=".", help="Project folder or doku2d.toml")
     parser.add_argument("--abi", choices=ABIS, default=ABIS[0])
+    parser.add_argument("--protect-assets", action="store_true", default=None)
     args = parser.parse_args(argv)
     try:
-        print(build_android(args.project, args.abi, release=args.variant == "release"))
+        print(build_android(args.project, args.abi, release=args.variant == "release",
+                            protect_assets=args.protect_assets))
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         parser.exit(1, f"Android build failed: {error}\n")
 

@@ -125,6 +125,8 @@ class PathFollower:
             self._planned_goal = goal
             if self._stream is not None:
                 self._planned_revision = self._stream._navigation_revision
+            else:
+                self._planned_revision = self._tilemap._navigation_revision
             self._reported_failure = False
             return True
         self._cells, self._index = (), 0
@@ -156,8 +158,10 @@ class PathFollower:
         if stream is not None:
             limit = max(stream._chunk_size)+1
             stream._pin_navigation(self, start, self._cells[self._index:self._index+limit])
-        route_changed = stream is not None and self._cells and (
-            self._planned_goal != goal or self._planned_revision != stream._navigation_revision)
+        if stream is not None:
+            route_changed = self._cells and (self._planned_goal != goal or self._planned_revision != stream._navigation_revision)
+        else:
+            route_changed = self._cells and self._planned_revision != self._tilemap._navigation_revision
         if route_changed or (self._remaining <= 0 and (stream is None or not self._cells or callable(self._blocked))):
             if not self._plan(start, goal):
                 return

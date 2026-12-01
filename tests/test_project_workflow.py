@@ -168,7 +168,7 @@ class ProjectWorkTests(unittest.TestCase):
             self.assertFalse(list(Path(directory).glob('*.tmp')))
 
     def test_supported_api_has_no_public_placeholders_and_ray_queries_work(self):
-        for name in ('Shader','Parallax','Line','Path2D','PathFollow','CollisionShape2D','CollisionPolygon2D','RayCast2D'):
+        for name in ('Shader','Parallax','Line','PathFollow','CollisionShape2D','CollisionPolygon2D','RayCast2D'):
             self.assertNotIn(name,doku2d.__all__);self.assertFalse(hasattr(doku2d,name))
         self.assertNotIn('animationplayer',doku2d.__all__)
         game=Game()

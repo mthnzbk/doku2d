@@ -12,6 +12,9 @@ thread_local bool keyboardAttached = false;
 jmethodID configureKeyboardMethod = nullptr;
 jmethodID takeKeyboardEventMethod = nullptr;
 jmethodID keyboardViewportHeightMethod = nullptr;
+jmethodID safeInsetsMethod = nullptr;
+jmethodID foregroundMethod = nullptr;
+jmethodID vibrateMethod = nullptr;
 
 JNIEnv* keyboardEnvironment() {
     if (!keyboardVm) return nullptr;
@@ -88,6 +91,38 @@ PyObject* keyboardViewportHeight(PyObject*, PyObject*) {
     return PyLong_FromLong(height);
 }
 
+PyObject* safeInsets(PyObject*, PyObject*) {
+    JNIEnv* env = keyboardEnvironment();
+    jint edges[4] = {0, 0, 0, 0};
+    if (env && keyboardActivity && safeInsetsMethod) {
+        auto value = static_cast<jintArray>(env->CallObjectMethod(keyboardActivity, safeInsetsMethod));
+        if (value) {
+            env->GetIntArrayRegion(value, 0, 4, edges);
+            env->DeleteLocalRef(value);
+        }
+        if (env->ExceptionCheck()) env->ExceptionClear();
+    }
+    return Py_BuildValue("(iiii)", edges[0], edges[1], edges[2], edges[3]);
+}
+
+PyObject* gameForeground(PyObject*, PyObject*) {
+    JNIEnv* env = keyboardEnvironment();
+    if (!env || !keyboardActivity || !foregroundMethod) Py_RETURN_TRUE;
+    const auto foreground = env->CallBooleanMethod(keyboardActivity, foregroundMethod);
+    if (env->ExceptionCheck()) { env->ExceptionClear(); Py_RETURN_TRUE; }
+    return PyBool_FromLong(foreground);
+}
+
+PyObject* vibrateGame(PyObject*, PyObject* args) {
+    int millis, amplitude;
+    if (!PyArg_ParseTuple(args, "ii", &millis, &amplitude)) return nullptr;
+    JNIEnv* env = keyboardEnvironment();
+    if (!env || !keyboardActivity || !vibrateMethod) Py_RETURN_FALSE;
+    const auto started = env->CallBooleanMethod(keyboardActivity, vibrateMethod, millis, amplitude);
+    if (env->ExceptionCheck()) { env->ExceptionClear(); Py_RETURN_FALSE; }
+    return PyBool_FromLong(started);
+}
+
 struct KeyboardThread {
     KeyboardThread() {
         auto* activity = sf::getNativeActivity();
@@ -111,6 +146,12 @@ struct KeyboardThread {
             keyboardActivity = env->NewGlobalRef(activity->clazz);
         }
         if (env->ExceptionCheck()) env->ExceptionClear();
+        safeInsetsMethod = env->GetMethodID(activityClass, "getSafeInsets", "()[I");
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        foregroundMethod = env->GetMethodID(activityClass, "isGameForeground", "()Z");
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        vibrateMethod = env->GetMethodID(activityClass, "vibrateGame", "(II)Z");
+        if (env->ExceptionCheck()) env->ExceptionClear();
         env->DeleteLocalRef(activityClass);
     }
     ~KeyboardThread() {
@@ -133,6 +174,9 @@ PyMethodDef methods[] = {
     {"configure_keyboard", configureKeyboard, METH_VARARGS, "Set the Android IME state"},
     {"take_keyboard_event", takeKeyboardEvent, METH_NOARGS, "Read the next Android IME snapshot"},
     {"keyboard_viewport_height", keyboardViewportHeight, METH_NOARGS, "Visible height above the Android IME"},
+    {"safe_insets", safeInsets, METH_NOARGS, "System bars, cutouts and system gesture edges"},
+    {"game_foreground", gameForeground, METH_NOARGS, "Whether the Android activity is resumed"},
+    {"vibrate", vibrateGame, METH_VARARGS, "Vibrate the Android device"},
     {nullptr}
 };
 PyModuleDef module = {PyModuleDef_HEAD_INIT, "_android_bridge", nullptr, -1, methods};

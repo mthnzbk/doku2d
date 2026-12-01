@@ -53,17 +53,21 @@ class ShaderMaterial:
         if shader is not None:
             return shader
 
+        memory = self._source or resources is not None and resources._pack is not None
+
         def stage(value):
             if value is None:
                 return None
             if self._source:
                 return value.encode('utf-8') if isinstance(value, str) else value
+            if memory:
+                return resources.read_bytes(value)
             return str(resources.resolve(value) if resources is not None else Path(value).resolve())
 
         vertex, fragment = stage(self._vertex), stage(self._fragment)
         if not Shader.is_available():
             raise RuntimeError('ShaderMaterial requires OpenGL shader support')
-        loader = Shader.from_memory if self._source else Shader.from_file
+        loader = Shader.from_memory if memory else Shader.from_file
         shader = loader(fragment=fragment) if vertex is None else loader(vertex=vertex, fragment=fragment)
         if self._texture_uniform is not None:
             shader.set_currenttexturetype_parameter(self._texture_uniform)

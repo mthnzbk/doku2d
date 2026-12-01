@@ -23,6 +23,7 @@ class PhysicsWorld:
         self._space.iterations = 20
         self._shapes = {}
         self._bodies = set()
+        self._joints = {}
         self._areas = set()
         self._static_extents = {}
         self._shape_settings = {}
@@ -92,9 +93,29 @@ class PhysicsWorld:
             if getattr(entity,'_is_character',False):entity._project_motion(body)
         return integrate
 
+    def _attach_joint(self, joint):
+        if not any(body._native_body.body_type == pymunk.Body.DYNAMIC for body in joint._bodies):
+            raise ValueError('A joint needs at least one dynamic body')
+        constraints = joint._constraints()
+        self._space.add(*constraints)
+        self._joints[joint] = constraints
+
+    def _detach_joint(self, joint):
+        constraints = self._joints.pop(joint, ())
+        if constraints:
+            self._space.remove(*constraints)
+
     def remove(self, entity):
+        self._remove_body(entity, rebuilding=False)
+
+    def _remove_body(self, entity, *, rebuilding):
         if entity not in self._bodies:
             return
+        for joint in tuple(self._joints):
+            if entity in joint._bodies:
+                self._detach_joint(joint)
+                if not rebuilding and not self.game.closed:
+                    self.game._remove_now(joint)
         body,shape = entity._native_body,entity._native_shape
         entity._position = Vector2(*body.position)
         entity._rotation = degrees(body.angle)
@@ -116,8 +137,14 @@ class PhysicsWorld:
                 self._emit(other,"area_exited" if entity._is_area else "body_exited",entity)
 
     def rebuild(self, entity):
-        self.remove(entity)
+        joints = [joint for joint in self._joints if entity in joint._bodies]
+        self._remove_body(entity, rebuilding=True)
         self.add(entity)
+        for joint in joints:
+            if any(body._native_body.body_type == pymunk.Body.DYNAMIC for body in joint._bodies):
+                self._attach_joint(joint)
+            else:
+                self.game.remove(joint)
 
     def reindex(self, entity):
         if entity._native_body is not None:

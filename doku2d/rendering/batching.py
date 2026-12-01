@@ -13,7 +13,7 @@ def supports_pose(entity):
 
 def sprite_source(entity):
     source = getattr(entity, '_batch_sprite', None)
-    if source is None or entity.material is not None or not supports_pose(entity):
+    if source is None or entity.material is not None or entity.mask is not None or not supports_pose(entity):
         return None
     sprite = source()
     return sprite if sprite is not None and sprite.texture is not None else None

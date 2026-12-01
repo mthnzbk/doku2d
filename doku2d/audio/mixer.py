@@ -1,7 +1,9 @@
 """Independent volume and mute controls for each game's audio buses."""
 from math import isfinite
+from collections import OrderedDict
 from dataclasses import dataclass
 from types import MappingProxyType
+from sfml.audio import Status
 
 
 @dataclass
@@ -18,6 +20,18 @@ class AudioBus:
         self._name = name
         self._volume = self._checked_volume(volume)
         self._muted = bool(muted)
+        self.voice_limit = None
+
+    @property
+    def voice_limit(self):
+        """Maximum simultaneous playback voices for this bus, or None."""
+        return self._voice_limit
+
+    @voice_limit.setter
+    def voice_limit(self, value):
+        if value is not None and (type(value) is not int or value < 1):
+            raise ValueError('Voice limit must be a positive integer or None')
+        self._voice_limit = value
 
     @staticmethod
     def _checked_volume(value):
@@ -63,6 +77,9 @@ class AudioMixer:
         self._game = game
         self._buses = {}
         self._ducking = {}
+        self._reverb_zones = set()
+        self._reverb_levels = {}
+        self._effect_buffers = OrderedDict()
         self._preferences = dict(preferences) if isinstance(preferences, dict) else {}
         self._save_preferences = save
         for name in ('Master', 'Music', 'SFX'):
@@ -94,6 +111,95 @@ class AudioMixer:
     def _gain(self, name):
         master = self['Master']._gain * self.duck_gain('Master')
         return master if name == 'Master' else master * self[name]._gain * self.duck_gain(name)
+
+    def _request_voice(self, player):
+        limit = self[player.bus].voice_limit
+        if limit is None:
+            return True
+        voices = [(entity, voice) for entity in self._game.objects
+                  if getattr(entity, '_is_audio_player', False) and entity.bus == player.bus
+                  for voice in entity._voices if voice.status != Status.STOPPED]
+        own = sum(entity is player for entity, _ in voices)
+        if len(voices) - (own >= player.max_polyphony) < limit:
+            return True
+        entity, voice = min(voices, key=lambda pair: pair[0].priority)
+        if entity.priority > player.priority:
+            return False
+        entity._drop_voice(voice)
+        if not entity.playing:
+            entity.finished.emit()
+        return True
+
+    def _effect_buffer(self, source, kind, loop):
+        from .effects import _buffer_effect
+
+        key = id(source), kind, loop
+        if key not in self._effect_buffers:
+            self._effect_buffers[key] = source, _buffer_effect(source, kind, loop)
+            if len(self._effect_buffers) > 24:
+                self._effect_buffers.popitem(last=False)
+        else:
+            self._effect_buffers.move_to_end(key)
+        return self._effect_buffers[key][1]
+
+    def _discard_effects(self, source):
+        for key in tuple(self._effect_buffers):
+            if key[0] == id(source):
+                del self._effect_buffers[key]
+
+    def _reverb_gain(self, name):
+        return max(self._reverb_levels.get(name, (0,0))[0], self._reverb_levels.get('Master', (0,0))[0])
+
+    def _update_reverb(self, dt):
+        if not self._reverb_zones and not self._reverb_levels:
+            return
+        game = self._game
+        listener = game.audio_listener
+        position = listener.position if listener else (game.camera.screen_center if game.camera and game.camera.enabled else game.size/2)
+        goals = {}
+        for zone in self._reverb_zones:
+            if zone._contains(position) and zone._wet > goals.get(zone._bus, (0,0))[0]:
+                goals[zone._bus] = (zone._wet, zone._fade)
+        for name in self._reverb_levels.keys() | goals.keys():
+            level, previous_fade = self._reverb_levels.get(name, (0,0))
+            goal, fade = goals.get(name, (0,previous_fade))
+            change = dt/fade if fade else 1
+            level = max(level-change, min(level+change, goal))
+            if level or goal:
+                self._reverb_levels[name] = level, fade
+            else:
+                self._reverb_levels.pop(name, None)
+
+    def crossfade_music(self, outgoing, incoming, *, duration=0.5):
+        """Start the incoming player and fade out the outgoing player."""
+        if outgoing is incoming or any(player.game is not self._game for player in (outgoing, incoming)):
+            raise ValueError('Crossfade needs two different players in this game')
+        if not isfinite(duration) or duration < 0:
+            raise ValueError('Crossfade duration must be finite and nonnegative')
+        first, second = outgoing.volume, incoming.volume
+        if not duration:
+            incoming.play()
+            outgoing.stop()
+            return None
+        incoming.volume = 0
+        try:
+            incoming.play()
+        except Exception:
+            incoming.volume = second
+            raise
+        if not incoming.playing:
+            incoming.volume = second
+            return None
+        tween = self._game.create_tween(owner=incoming)
+        tween.tween_property(outgoing, 'volume', 0, duration)
+        tween.parallel().tween_property(incoming, 'volume', second, duration)
+
+        def finish():
+            outgoing.stop()
+            outgoing.volume = first
+
+        tween.finished.connect(finish, one_shot=True)
+        return tween
 
     def duck(self, source, target, *, amount=55, attack=.18, release=.45):
         """Reduce target volume by a percentage while source is playing."""

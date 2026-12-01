@@ -27,6 +27,7 @@ def coordinates(value):
 class TileSet(Object):
     def __init__(self,texture=None,*,tile_size=(16,16),margin=0,spacing=0,name=None,resources=None):
         super().__init__(name)
+        self._object_alignment = 'unspecified'
         self.name = name or 'Tiles'
         self._texture = None
         self._texture_path=None;self._resources=resources;self._transparent_color=None;self._image_paths={}
@@ -149,6 +150,7 @@ class TileSet(Object):
         result=cls(tile_size=data.tile_size,margin=data.margin,spacing=data.spacing,name=data.name,resources=resources)
         result._columns,result._tile_count=data.columns,data.tile_count
         result._transparent_color=data.transparent_color
+        result._object_alignment=data.object_alignment
         if data.image:result.texture=data.image
         result.offset=data.offset;result.properties=dict(data.properties);result._tiles=dict(data.tiles)
         for index,tile in data.tiles.items():
@@ -337,7 +339,7 @@ class TileLayer(Entity):
         self._meshes.pop(key,None)
         self.changed.emit()
         if self.tile_map:
-            self.tile_map._collision_dirty.add(self.name)
+            self.tile_map._collision_chunks_dirty.setdefault(self.name, set()).add(key)
             self.tile_map.changed.emit()
 
     def erase_cell(self,point):
@@ -429,8 +431,10 @@ class TileLayer(Entity):
         points = self._chunks.get(key,{})
         frames = {}
         regions = {}
+        iso = owner.orientation == 'isometric'
         ordered = points.items() if packed else sorted(
-            points.items(), key=lambda item: (item[0][1], -item[0][0] if reverse_x else item[0][0]))
+            points.items(), key=lambda item: (sum(item[0]) if iso else item[0][1],
+                                               -item[0][0] if reverse_x else item[0][0]))
         if packed:
             mesh = VertexArray(PrimitiveType.TRIANGLES, 6*len(points))
             rows[None] = [(owner.tilesets[0].texture, mesh)]
@@ -443,13 +447,14 @@ class TileLayer(Entity):
                     frames[frame_key] = tileset.animation_frame(cell.tile_id, owner._time)
             texture,region = regions[frame_key]
             offset = tileset.offset
-            rect = (x*tw+offset.x,y*th+th-region[3]+offset.y,region[2],region[3])
+            base_x, base_y = owner._grid_local(x, y)
+            rect = (base_x+offset.x-region[2]/2*iso,base_y+th-region[3]+offset.y,region[2],region[3])
             vertices = quad(texture,region,rect,cell,color)
             if packed:
                 for j, vertex in enumerate(vertices):
                     mesh[6*i+j] = vertex
             else:
-                runs = rows.setdefault(y,[])
+                runs = rows.setdefault(x+y if iso else y,[])
                 if not runs or runs[-1][0] is not texture:
                     runs.append((texture,VertexArray(PrimitiveType.TRIANGLES)))
                 for vertex in vertices:
@@ -476,7 +481,7 @@ class TileLayer(Entity):
         if self.kind == 'objectgroup':
             self._render_objects(target,transform,states.shader)
             return
-        revision = (owner.render_order, tuple(owner._tile_size),
+        revision = (owner.orientation, owner.render_order, tuple(owner._tile_size),
                     tuple((ts, ts._revision) for ts in owner.tilesets))
         if revision != self._mesh_revision:
             self._meshes.clear()
@@ -488,8 +493,11 @@ class TileLayer(Entity):
         tw,th = owner._tile_size
         cw,ch = owner._chunk
         pad = self._mesh_padding
-        x0, x1 = floor((left-pad)/tw), floor((right+pad)/tw)
-        y0, y1 = floor((top-pad)/th), floor((bottom+pad)/th)
+        corners = [owner._grid_point(x, y) for x in (left-pad, right+pad) for y in (top-pad, bottom+pad)]
+        x0, x1 = floor(min(x for x, _ in corners)), floor(max(x for x, _ in corners))
+        y0, y1 = floor(min(y for _, y in corners)), floor(max(y for _, y in corners))
+        iso = owner.orientation == 'isometric'
+        min_row, max_row = (x0+y0, x1+y1) if iso else (y0, y1)
         reverse_x = owner.render_order.startswith('left')
         reverse_y = owner.render_order.endswith('up')
         rows_in_view = {}
@@ -502,7 +510,7 @@ class TileLayer(Entity):
         tilesets = owner.tilesets
         # Exactly one square tile per cell has no overhang and can share a
         # single chunk draw. Keep row order for tall, offset or mixed tiles.
-        packed = (len(tilesets) == 1 and tw == th and tilesets[0]._tile_size == (tw, th)
+        packed = (not iso and len(tilesets) == 1 and tw == th and tilesets[0]._tile_size == (tw, th)
                   and tilesets[0].texture is not None and not tilesets[0]._images
                   and not tilesets[0]._image_paths and not any(tilesets[0].offset))
         frame_cache = {}
@@ -518,7 +526,7 @@ class TileLayer(Entity):
                         mesh = None
                         break
             mesh_rows = self._build_chunk(key, packed=packed) if mesh is None else mesh[0]
-            if debug is not None and (packed or any(y0 <= y <= y1 for y in mesh_rows)):
+            if debug is not None and not iso and (packed or any(y0 <= y <= y1 for y in mesh_rows)):
                 debug._tile_chunk(self.canvas or self.game.world, transform,
                                   (key[0]*cw*tw, key[1]*ch*th, cw*tw, ch*th))
             if packed:
@@ -526,7 +534,7 @@ class TileLayer(Entity):
                 target.draw(vertices, RenderStates(transform=transform, texture=texture, shader=states.shader))
                 continue
             for y, runs in mesh_rows.items():
-                if y0 <= y <= y1:
+                if min_row <= y <= max_row:
                     rows_in_view.setdefault(y, []).extend(runs)
         for y in sorted(rows_in_view, reverse=reverse_y):
             for texture, mesh in rows_in_view[y]:
@@ -562,6 +570,7 @@ class TileLayer(Entity):
             local.rotate(obj.rotation)
             mesh = VertexArray(PrimitiveType.TRIANGLES)
             offset_x,offset_y = tileset.offset.x*w/region[2],tileset.offset.y*h/region[3]
+            offset_x -= self.tile_map._tile_object_anchor(tileset, w)
             for vertex in quad(texture,region,(offset_x,-h+offset_y,w,h),obj.tile,tint): mesh.append(vertex)
             target.draw(mesh,RenderStates(transform=local,texture=texture,shader=shader))
 
@@ -576,6 +585,12 @@ class TileMap(Entity):
         self._tilesets = []
         self._layers = {}
         self._collision_dirty=set()
+        self._collision_chunks_dirty = {}
+        self._object_factories = {}
+        self._spawned_objects = []
+        self._navigation_revision = 0
+        self.changed.connect(self._navigation_changed)
+        self._physics_materials = {}
         self._collision_manager=None
         self._collisions_default=False
         self._map_size = (0,0)
@@ -583,6 +598,7 @@ class TileMap(Entity):
         self._overhang = max(self._tile_size)
         self.properties = {}
         self.render_order = 'right-down'
+        self._orientation = 'orthogonal'
         self.parallax_origin = (0,0)
         self.background_color = None
         self.infinite = False
@@ -597,6 +613,9 @@ class TileMap(Entity):
     @classmethod
     def from_tiled(cls,path,*,collisions=False,resources=None):
         return cls(path,collisions=collisions,resources=resources)
+
+    def _navigation_changed(self):
+        self._navigation_revision += 1
     @property
     def tile_size(self): return Vector2(*self._tile_size)
     @tile_size.setter
@@ -606,7 +625,12 @@ class TileMap(Entity):
     @property
     def map_size(self): return Vector2(*self._map_size)
     @property
-    def pixel_size(self): return Vector2(self._map_size[0]*self._tile_size[0],self._map_size[1]*self._tile_size[1])
+    def orientation(self): return self._orientation
+    @property
+    def pixel_size(self):
+        if self.orientation == 'isometric':
+            return Vector2(*(sum(self._map_size)*axis/2 for axis in self._tile_size))
+        return Vector2(self._map_size[0]*self._tile_size[0],self._map_size[1]*self._tile_size[1])
     @property
     def chunk(self): return Vector2(*self._chunk)
     @chunk.setter
@@ -706,12 +730,47 @@ class TileMap(Entity):
     def get_cell(self,layer,point): return self.layers[layer].get_cell(point)
     def erase_cell(self,layer,point): self.layers[layer].erase_cell(point)
 
+    def set_physics_material(self, name, material):
+        """Define the value of a Tiled physics_material property in this map."""
+        from ..physics import PhysicsMaterial
+
+        if not isinstance(name, str) or not name or not isinstance(material, PhysicsMaterial):
+            raise ValueError('Expected a material name and a PhysicsMaterial')
+        self._physics_materials[name] = material
+        self._collision_dirty.update(self.layers)
+
+    def register_object(self, object_type, factory):
+        """Create an Entity for each Tiled marker of this type when the map is added."""
+        if self.game is not None or self._pending_game is not None:
+            raise RuntimeError('Register object factories before adding the map')
+        if not isinstance(object_type, str) or not object_type or not callable(factory):
+            raise ValueError('An object factory needs a nonempty type and a callable')
+        self._object_factories[object_type] = factory
+
+    def _grid_local(self, x, y):
+        tw, th = self._tile_size
+        if self.orientation == 'isometric':
+            return (x-y+self._map_size[1])*tw/2, (x+y)*th/2
+        return x*tw, y*th
+
+    def _grid_point(self, x, y):
+        tw, th = self._tile_size
+        if self.orientation == 'isometric':
+            horizontal = x/tw-self._map_size[1]/2
+            vertical = y/th
+            return vertical+horizontal, vertical-horizontal
+        return x/tw, y/th
+
+    def _tile_object_anchor(self, tileset, width):
+        alignment = tileset._object_alignment
+        centered = alignment == 'bottom' or alignment == 'unspecified' and self.orientation == 'isometric'
+        return width/2 if centered else 0
+
     def map_to_local(self,point):
         x,y = coordinates(point)
-        return Vector2((x+.5)*self._tile_size[0],(y+.5)*self._tile_size[1])
+        return Vector2(*self._grid_local(x+.5, y+.5))
     def local_to_map(self,point):
-        x,y = Entity._vector(point)
-        return floor(x/self._tile_size[0]),floor(y/self._tile_size[1])
+        return tuple(map(floor, self._grid_point(*Entity._vector(point))))
     def map_to_world(self,point): return self.transform.transform_point(self.map_to_local(point))
     def world_to_map(self,point): return self.local_to_map(self.transform.inverse.transform_point(Entity._vector(point)))
 
@@ -759,7 +818,9 @@ class TileMap(Entity):
         for layer in self.layers.values():
             if not layer.cells: continue
             x,y,w,h = layer.used_rect
-            rects.append((x*tw+layer.position.x,y*th+layer.position.y,w*tw,h*th))
+            vertices = [self._grid_local(a,b) for a in (x,x+w) for b in (y,y+h)]
+            xs, ys = zip(*vertices)
+            rects.append((min(xs)+layer.position.x,min(ys)+layer.position.y,max(xs)-min(xs),max(ys)-min(ys)))
         if not rects: return (0,0,0,0)
         left,top = min(r[0] for r in rects),min(r[1] for r in rects)
         return left,top,max(r[0]+r[2] for r in rects)-left,max(r[1]+r[3] for r in rects)-top
@@ -774,6 +835,9 @@ class TileMap(Entity):
         self.name = data.name or self.name
         self._tile_size = dimensions(data.tile_size)
         self._map_size = data.size
+        if data.orientation not in ('orthogonal', 'isometric'):
+            raise ValueError(f'Invalid TileMap orientation: {data.orientation}')
+        self._orientation = data.orientation
         self.properties = dict(data.properties)
         self.infinite,self.render_order = data.infinite,data.render_order
         self.parallax_origin,self.background_color = data.parallax_origin,data.background_color
@@ -801,8 +865,20 @@ class TileMap(Entity):
     def on_added(self):
         for layer in self.layers.values(): self._register(layer)
         self._sync_collisions()
+        for marker in self.objects:
+            factory = self._object_factories.get(marker.type)
+            if factory is not None:
+                entity = factory(marker)
+                if not isinstance(entity, Entity):
+                    raise TypeError('A map object factory must return an Entity')
+                entity.position = self.transform.transform_point(marker.position)
+                self._spawned_objects.append(self.game.add(entity, persistent=self.game._objects[self], scope=self.scope))
     def on_removed(self):
         if self._collision_manager is not None:self._collision_manager.clear()
+        for entity in self._spawned_objects:
+            if not self.game.closed and (entity.game is self.game or entity._pending_game is self.game):
+                self.game.remove(entity)
+        self._spawned_objects.clear()
         if self.game.closed: return  # Game.close already removes every registered layer.
         for layer in self.layers.values():
             if layer.game is self.game or layer._pending_game is self.game: self.game.remove(layer)

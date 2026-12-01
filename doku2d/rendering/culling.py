@@ -31,7 +31,7 @@ def transform_affine(transform):
 class ViewCuller:
     def __init__(self, view):
         x, y = view.center
-        hw, hh = view.size / 2
+        hw, hh = (abs(axis)/2 for axis in view.size)
         angle = view.rotation.radians
         c, s = cos(angle), sin(angle)
         self._camera = c, s, -s, c, -c*x-s*y, s*x-c*y

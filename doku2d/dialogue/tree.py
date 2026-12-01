@@ -129,7 +129,8 @@ class DialogueTree:
     @classmethod
     def load(cls, path, *, resources=None):
         path = resources.resolve(path) if resources is not None else Path(path).resolve()
-        return cls.parse(path.read_text(encoding='utf-8-sig'), source=str(path), directory=path.parent)
+        text = resources._read_text(path) if resources is not None else path.read_text(encoding='utf-8-sig')
+        return cls.parse(text, source=str(path), directory=path.parent)
 
     @classmethod
     def parse(cls, text, *, source='<dialogue>', directory=None):

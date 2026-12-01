@@ -33,8 +33,8 @@ class Theme:
     def load(cls, path, *, resources=None, base=None):
         """Read a TOML theme. Font paths are relative to its file or use res://."""
         path = resources.resolve(path) if resources is not None else Path(path).resolve()
-        with path.open("rb") as stream:
-            values = tomllib.load(stream)
+        data = resources.read_bytes(path) if resources is not None else path.read_bytes()
+        values = tomllib.loads(data.decode("utf-8"))
         values = values.get("theme", values)
         known = {item.name for item in fields(cls)} - {"resources"}
         unknown = values.keys() - known
