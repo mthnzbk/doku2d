@@ -83,6 +83,8 @@ def standalone_command(config, *, output_dir=None, protect_assets=None):
             command.append(f'--include-data-files={path}={relative}')
     if os.name == 'nt':
         command.append(f'--windows-icon-from-ico={config.build_icon or ENGINE / "assets" / "icon.ico"}')
+        if not config.windows_console:
+            command.append('--windows-console-mode=disable')
     if os.environ.get('DOKU2D_BUILD_DOWNLOAD_TOOLS') == '1':
         command.append('--assume-yes-for-downloads')
     command.append(str(config.entry))
@@ -127,6 +129,11 @@ def build_project(project='.', *, protect_assets=None):
         previous = stage / 'previous'
         check_destination()
         if output.exists():
+            if config.save_dir is not None:
+                relative = config.save_dir.relative_to(config.root)
+                saves = output / relative
+                if saves.is_dir():
+                    shutil.copytree(saves, packages[0] / relative, dirs_exist_ok=True, symlinks=True)
             output.rename(previous)
         try:
             packages[0].rename(output)

@@ -32,6 +32,7 @@ directory = "assets" # res:// yollarının çözüldüğü varlık klasörü.
 [build]
 directory = "dist" # Masaüstü ve Android derleme çıktılarının proje içindeki klasörü.
 icon = "assets/icon.ico" # Windows çalıştırılabilir dosyasına gömülen ICO.
+# windows_console = false # Windows derlemesi açılırken konsol penceresini engeller.
 protect_assets = false # Açılırsa varlıklar şifreli .dpk paketine alınır.
 
 # [ui]

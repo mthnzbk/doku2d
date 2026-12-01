@@ -10,7 +10,7 @@ import doku2d
 from doku2d import (Game,Entity,CanvasGroup,AmbientLight,CanvasModulate,DayNightCycle,
                     Resources,Sprite,AnimatedSprite,SaveStore,SaveError,Settings,
                     StaticBody,RayCast,Theme)
-from doku2d.cli import create_project,run_project,standalone_command
+from doku2d.cli import build_project,create_project,run_project,standalone_command
 from doku2d.config import ProjectConfig
 
 WORKSPACE=Path(__file__).resolve().parents[1]
@@ -289,6 +289,47 @@ class ProjectWorkTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):create_project(project)
             path=project/'doku2d.toml';path.write_text(path.read_text(encoding='utf-8').replace('entry = "main.py"','entry = "../outside.py"'),encoding='utf-8')
             with self.assertRaises(ValueError):ProjectConfig.load(project)
+
+    def test_windows_build_can_disable_its_console(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'doku2d.toml'
+            path.write_text('[build]\n', encoding='utf-8')
+            config = ProjectConfig.load(path)
+            self.assertTrue(config.windows_console)
+            flag = '--windows-console-mode=disable'
+            self.assertNotIn(flag, standalone_command(config))
+            path.write_text('[build]\nwindows_console = false\n', encoding='utf-8')
+            config = ProjectConfig.load(path)
+            self.assertFalse(config.windows_console)
+            self.assertEqual(flag in standalone_command(config), os.name == 'nt')
+            path.write_text('[build]\nwindows_console = "false"\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'build.windows_console'):
+                ProjectConfig.load(path)
+
+    def test_rebuilding_preserves_project_local_saves(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'doku2d.toml').write_text(
+                '[game]\napp_id = "village"\n[storage]\ndirectory = ".saves"\n', encoding='utf-8')
+            (root/'main.py').touch()
+            filename = 'village.exe' if os.name == 'nt' else 'village.bin'
+            output = root/'dist'/'village.dist'
+            store = SaveStore(output/'.saves')
+            store.save('slot', {'score': 10})
+            (output/filename).write_bytes(b'old')
+
+            def compile_package(command, **kwargs):
+                stage = Path(next(arg.removeprefix('--output-dir=') for arg in command
+                                  if arg.startswith('--output-dir=')))
+                compiled = stage/'main.dist'
+                compiled.mkdir()
+                (compiled/filename).write_bytes(b'new')
+
+            with patch('doku2d.cli.importlib.util.find_spec', return_value=object()):
+                with patch('doku2d.cli.subprocess.run', side_effect=compile_package):
+                    executable = build_project(root)
+            self.assertEqual(executable.read_bytes(), b'new')
+            self.assertEqual(store.load('slot'), {'score': 10})
 
 
 if __name__=='__main__':unittest.main()

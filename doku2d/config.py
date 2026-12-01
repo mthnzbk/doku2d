@@ -33,6 +33,7 @@ class ProjectConfig:
     build_icon:Path|None=None
     protect_assets:bool=False
     suspend_on_focus_loss:bool|None=None
+    windows_console:bool=True
     @property
     def root(self):return self.file.parent
     @property
@@ -70,6 +71,9 @@ class ProjectConfig:
         if assets==output or output.is_relative_to(assets) or assets.is_relative_to(output):raise ValueError('Asset and build directories must be separate')
         protect_assets=build.get('protect_assets',False)
         if not isinstance(protect_assets,bool):raise ValueError('build.protect_assets must be boolean')
+        windows_console = build.get('windows_console', True)
+        if not isinstance(windows_console, bool):
+            raise ValueError('build.windows_console must be boolean')
         def integer(value,label,minimum=1):
             if not isinstance(value,int) or isinstance(value,bool) or value<minimum:raise ValueError(f'{label} must be an integer >= {minimum}')
             return value
@@ -135,4 +139,4 @@ class ProjectConfig:
                    local(storage,'storage.directory') if storage else None,window_size,scale_mode,
                    local(theme,'ui.theme') if theme else None,debug_enabled,
                    None if debug_key is False else debug_key,persist_preferences,locale,fallback_locale,catalogs,
-                   physics_interpolation,vsync,window_icon,build_icon,protect_assets,suspend_on_focus_loss)
+                   physics_interpolation,vsync,window_icon,build_icon,protect_assets,suspend_on_focus_loss,windows_console)
