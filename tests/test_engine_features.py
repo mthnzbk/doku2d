@@ -171,7 +171,7 @@ class EngineFeatures(TestCase):
             finally:
                 game.close()
 
-    def test_only_visible_animated_chunks_rebuild(self):
+    def test_only_visible_animated_chunks_update(self):
         game = Game(size=(160, 80))
         self.addCleanup(game.close)
         texture = Texture.from_image(Image.create(16, 8, Color.WHITE))
@@ -180,17 +180,20 @@ class EngineFeatures(TestCase):
         tilemap = TileMap(tile_set=tileset)
         tilemap.chunk = (4, 4)
         layer = tilemap.add_layer('ground')
-        for point, tile in (((0, 0), 0), ((5, 0), 1), ((2000, 0), 1)):
+        for point, tile in (((0, 0), 0), ((5, 0), 1), ((2000, 0), 0)):
             layer.set_cell(point, tile)
         game.add(tilemap)
         target = RenderTexture(160, 80)
         game.render(target)
         first = dict(layer._meshes)
         self.assertEqual(set(first), {(0, 0), (1, 0)})
+        self.assertEqual(first[0, 0][1], {(0, 0): 0})
         game.update(.25)
         game.update(.25)
         game.render(target)
-        self.assertIsNot(first[0, 0], layer._meshes[0, 0])
+        self.assertEqual(set(layer._meshes), set(first))
+        self.assertIs(first[0, 0], layer._meshes[0, 0])
+        self.assertEqual(layer._meshes[0, 0][1], {(0, 0): 1})
         self.assertIs(first[1, 0], layer._meshes[1, 0])
 
     def test_scaled_ambient_draws_without_light_buffers_and_switches_to_point_lights(self):
