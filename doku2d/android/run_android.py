@@ -24,13 +24,15 @@ def _adb_commands():
             Path("/opt/koraandroid/tools/android-sdk"),
         ])
     adb = shutil.which("adb")
+    seen = set()
     if adb:
+        seen.add(Path(adb).resolve())
         yield [adb], []
     for root in filter(None, sdk_roots):
         candidate = Path(root) / "platform-tools" / ("adb.exe" if sys.platform == "win32" else "adb")
-        if candidate.is_file() and str(candidate) != adb:
+        if candidate.is_file() and candidate.resolve() not in seen:
+            seen.add(candidate.resolve())
             yield [str(candidate)], []
-            break
     if sys.platform == "win32":
         wsl = _wsl_prefix()
         location = subprocess.run([*wsl, "sh", "-c", '''
@@ -51,20 +53,33 @@ def _select_device(serial):
     available = {}
     observed = {}
     found_adb = False
-    for adb, wsl in _adb_commands():
-        found_adb = True
-        listing = subprocess.check_output([*adb, "devices"], text=True)
-        for line in listing.splitlines():
-            fields = line.split()
-            if len(fields) < 2 or fields[0] == "List" or line.startswith("*"):
+    failures = []
+    try:
+        for adb, wsl in _adb_commands():
+            try:
+                listing = subprocess.check_output([*adb, "devices"], text=True, stderr=subprocess.PIPE)
+            except (OSError, subprocess.CalledProcessError) as error:
+                failures.append(error)
                 continue
-            identifier, state = fields[:2]
-            observed[identifier] = state
-            if state == "device":
-                available.setdefault(identifier, (adb, wsl))
-        if serial in available:
-            return serial, *available[serial]
+            found_adb = True
+            for line in listing.splitlines():
+                fields = line.split()
+                if len(fields) < 2 or fields[0] == "List" or line.startswith("*"):
+                    continue
+                identifier, state = fields[:2]
+                observed[identifier] = state
+                if state == "device":
+                    available.setdefault(identifier, (adb, wsl))
+            if serial in available:
+                return serial, *available[serial]
+    except (OSError, subprocess.CalledProcessError, RuntimeError) as error:
+        # The optional WSL lookup can fail after native ADB has listed a device.
+        failures.append(error)
     if not found_adb:
+        if failures:
+            error = failures[0]
+            detail = (getattr(error, "stderr", None) or str(error)).strip()
+            raise RuntimeError(f"Could not query Android devices: {detail}") from error
         raise RuntimeError("ADB is missing. Install Android SDK Platform-Tools or add adb to PATH.")
     choices = list(available)
     if serial or not choices:
