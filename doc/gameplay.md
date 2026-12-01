@@ -78,6 +78,33 @@ göndermek için `action_press("jump", source=nesne)` / `action_release(...)` va
 Kaynaklar bağımsızdır; birini bırakmak başka cihazın basılı girdisini kesmez.
 Kontrol gizlenince, devre dışı bırakılınca veya kaldırılınca dokunma bırakılır.
 
+## Dokunma hareketleri, kumanda ipuçları ve titreşim
+
+Arayüzün kullanmadığı iki parmak hareketini, kaydırmayı veya uzun basmayı
+bir aksiyona bağlayabilirsin. Android'de sistem jest alanından başlayan
+dokunuşlar oyun hareketine dönüşmez.
+
+```python
+from doku2d import InputHint
+
+game.input.bind_gesture('map_zoom', 'pinch')
+game.input.bind_gesture('next_page', 'swipe_left')
+game.input.bind_gesture('inspect', 'long_press')
+game.add(InputHint('interact', caption='Etkileşim',
+                   icons={'Gamepad 1': 'res://ui/gamepad-a.png'}))
+```
+
+`game.input.gesture_value('map_zoom')` o karedeki işaretli yakınlaştırma
+değişimini verir. Kaydırma için `swipe_left`, `swipe_right`, `swipe_up` ve
+`swipe_down` kullanılabilir. `InputHint` bağlama veya giriş cihazına göre
+güncellenir. Eşleşen bir ikon yoksa metin göstergesi kullanılır.
+
+`game.input.vibrate(duration=0.12, strength=0.55)` Android cihaza veya
+destekleyen bir masaüstü kumandasına titreşim gönderir ve kabul edilirse
+`True` döner. Windows'ta XInput, diğer masaüstü sistemlerinde mevcutsa SDL2
+kullanılır. Oyuncuya kapatma seçeneği vermek için `vibration_enabled` ayarını
+giriş nesnesine uygula.
+
 ## Sprite animasyonu
 
 ```python

@@ -131,6 +131,51 @@ verilen konum ve dönüş de ekrana hemen yansır. Fizik adımı içindeki özel
 Kameranın kendi takip yumuşatmasını da sıfırlamak için
 `camera.reset_smoothing()` kullan.
 
+## Fizik bağlantıları
+
+Bağlayacağın iki gövdeyi oyuna ekle, ardından bağlantıyı bir kez oluştur.
+Örneğin `duvar` sabit bir gövde, `kapi` ise hareketli bir fizik gövdesi olabilir.
+Menteşeyi kapının döneceği dünya noktasına yerleştir.
+
+```python
+from doku2d import HingeJoint, RopeJoint, SpringJoint
+
+game.add(HingeJoint(duvar, kapi, anchor=(320, 160)))
+```
+
+İki gövde arasındaki mesafeyi sınırlamak için halat, mesafeyi bir dinlenme
+uzunluğuna doğru çekmek için yay kullan. Uzunluklar dünya birimiyle verilir.
+
+```python
+game.add(RopeJoint(tavan, tabela, max_length=64))
+game.add(SpringJoint(taban, platform, rest_length=32))
+```
+
+Halat ve yay varsayılan olarak gövdelerin merkezlerinden bağlanır. Gerekirse
+bağlantı noktaları ayrı ayrı ayarlanabilir. Menteşenin açı sınırları ve yayın
+sertliği ile sönümlemesi isteğe bağlıdır. Gövdelerden biri oyundan kaldırılınca
+motor bağlantıyı temizler.
+
+## Fizik malzemeleri ve içbükey Tiled şekilleri
+
+```python
+from doku2d import PhysicsMaterial, StaticBody
+
+ice = PhysicsMaterial(friction=0.05, elasticity=0)
+game.add(StaticBody(position=(100, 160), physics_material=ice))
+world = game.resources.load_map('res://maps/cave.tmj', collisions=True)
+world.set_physics_material('ice', ice)
+game.add(world)
+```
+
+Tiled'da karo, nesne veya katmana `physics_material` adlı metin özelliği ekle
+ve örnekteki `ice` değerini ver. Aynı öğede tanımlı `friction` ve `elasticity`
+alanları malzemedeki katsayıları geçersiz kılar.
+
+L biçimli bir duvar için Tiled'da girintiyi de izleyen tek bir poligon çiz.
+Motor içbükey poligonu dışbükey fizik şekillerine böler. Konturun çizgileri
+kesişmemeli. Bir karo değiştiğinde yalnızca ait olduğu çarpışma parçası yenilenir.
+
 ## ShapeCast
 
 `game.physics.shapecast()` bir daireyi veya kutuyu başlangıç noktasından bitiş

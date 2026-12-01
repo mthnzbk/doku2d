@@ -57,9 +57,17 @@ jobs:
       - name: Install graphics libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb xauth libxrender1 libxrandr2 libxcursor1 libxi6 libudev1 libgl1-mesa-dri libglx-mesa0 libopengl0 patchelf
+          sudo apt-get install -y xvfb xauth libxrender1 libxrandr2 libxcursor1 libxi6 libudev1 libgl1-mesa-dri libglx-mesa0 libopengl0 patchelf libssl-dev
       - name: Verify installed wheel
         run: xvfb-run -a python tools/release_check.py --tests
+      - name: Check protected distribution for loose assets and keys
+        run: |
+          python -m pip install '.[build,protection]'
+          project="$RUNNER_TEMP/protected-starter"
+          python -m doku2d create "$project"
+          printf 'Asset packaging check\n' > "$project/assets/dpk-ci-fixture.txt"
+          python -m doku2d build --project "$project" --protect-assets
+          python tools/check_protected_dist.py "$project" --fixture dpk-ci-fixture.txt
       - name: Build and launch standalone game
         if: inputs.native
         run: xvfb-run -a python tools/release_check.py --native

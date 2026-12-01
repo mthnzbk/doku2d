@@ -245,3 +245,86 @@ dokusuna otomatik bağlanır. Başka bir sampler adı için `texture_uniform`
 verebilir, dokusuz shader için `texture_uniform=None` kullanabilirsin.
 `vertex='res://shaders/move.vert'` isteğe bağlıdır. Dosya yerine GLSL metni
 vermek için `ShaderMaterial.from_source(...)` kullan.
+
+## Şekille maskeleme
+
+Kırpmak istediğin sprite veya UI grubuna bir maske ata. Maskenin içi görünür
+kalır. Örneğin 64 × 64 boyutundaki bir profil resmini daireyle kırpmak için
+merkezi resmin kendi koordinatlarında belirt.
+
+```python
+from doku2d import CircleMask, PolygonMask, TextureMask
+
+portrait.mask = CircleMask(center=(32, 32), radius=32)
+```
+
+Düzensiz bir kenar için poligon noktaları verebilirsin. Yumuşak kenar için
+bir PNG'nin alfa kanalını kullanabilirsin. Tam saydam pikseller çizimi gizler,
+kısmen saydam pikseller çizimin opaklığını azaltır.
+
+```python
+chest_contents.mask = PolygonMask([(4, 4), (44, 4), (40, 20), (8, 20)])
+panel.mask = TextureMask('res://ui/panel-mask.png')
+```
+
+Maske hedefle birlikte hareket eder. Bir gruba atandığında maskeyi tüm grup
+paylaşır. Kırpmayı kaldırmak için `mask = None` ata.
+
+## 2D yüzey yansımaları
+
+Yansımayı göstermek istediğin alanı dünya koordinatlarında belirt. `rect`
+sırasıyla sol üst köşeyi ve genişlik ile yüksekliği alır. Dikdörtgenin üst
+kenarı yansıma çizgisidir. `sources` yansıyacak çizim katmanlarını seçer.
+
+```python
+from doku2d import ReflectionSurface
+
+pond = game.add(ReflectionSurface(
+    rect=(320, 180, 240, 96),
+    sources=[actors],
+    opacity=0.35,
+    wave_strength=2,
+))
+```
+
+Örnekte `actors`, gölette görünmesi istenen karakterlerin çizildiği `Canvas`.
+Yansıma yalnızca göletin dikdörtgeni içinde görünür. Durgun su veya ayna için
+`wave_strength=0` kullan. `opacity` değeri 0 ile 1 arasında yansımanın
+saydamlığını ayarlar. Dalga etkisi shader desteği gerektirir. Yansıma, seçili
+dünya katmanlarının çizimini yeniden yapar. Yalnızca gerekli katmanları seç.
+
+## Yüzey izleri
+
+İz katmanını zeminin üstünde ve karakterlerin altında çizilecek şekilde
+yerleştir. Bir ayak yere bastığında izin görselini, dünya konumunu ve dönüşünü
+belirt. `lifetime` izin kaç saniye kalacağını, `fade` ise kaybolmadan önce
+kaç saniye boyunca solacağını belirler.
+
+```python
+from doku2d import DecalLayer
+
+footprints = game.add(DecalLayer(limit=200))
+footprints.stamp('res://effects/footprint.png', position=foot_position,
+                 rotation=foot_angle, lifetime=4, fade=0.5)
+```
+
+İzin konumu bırakıldığı yerde sabit kalır. Katman `limit` değerine ulaştığında
+yeni iz için en eski iz kaldırılır. Süresiz bir iz için `lifetime=None` ver.
+
+## Eğri rota
+
+`Path2D` kontrol noktalarını yumuşak bir eğriye dönüştürür. `PathMotion`
+hedefi rotanın uzunluğu boyunca dünya birimi/saniye cinsinden verilen hızda
+ilerletir.
+
+```python
+from doku2d import Path2D, PathMotion
+
+route = Path2D([(32, 64), (160, 48), (240, 96)])
+game.add(PathMotion(camera, route, speed=80, mode='ping_pong'))
+```
+
+Bir kez gitmek için `mode='once'`, rotayı baştan almak için `mode='loop'`
+kullan. Kesintisiz döngü için rotayı `closed=True` ile oluştur. Hareket eden
+nesneyi rotanın yönüne çevirmek için `face_motion=True` ver. `sample(distance)`
+ile rotayı bir nesneye bağlamadan da bir dünya konumu alabilirsin.

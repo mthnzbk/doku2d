@@ -213,6 +213,62 @@ TileMap görünür parçaların çizim verisini saklar. Animasyon karesi değiş
 ilgili görünür parçalar yenilenir. Yalnızca ortam rengi kullanılan Canvas, ışık
 biriktirme yüzeyine ihtiyaç duymaz.
 
+### Piksel ızgarasına hizalama
+
+Piksel çizimleri bulunan katmanda hizalamayı aç. `integer` ölçekleme, pencere
+yeterince büyük olduğunda her mantıksal pikseli tam sayı katıyla büyütür.
+
+```python
+game.world.pixel_snap = True
+game.scale_mode = 'integer'
+```
+
+Motor, kamera ve sprite dönüşümlerini uyguladıktan sonra çizim konumunu
+mantıksal piksel ızgarasına hizalar. Fizik, çarpışma ve kamera takibi kesirli
+konumlarla çalışmaya devam eder. HUD kendi `Canvas` ayarını kullanır.
+Piksel hizalama açık katmanlar normal sprite gruplamasını kullanmaz.
+
+### Bölüm kaynakları ve asenkron akış
+
+Bölüm içinde eklenen nesnelerin yüklediği varlıklar o bölümle ilişkilendirilir.
+Hazırlığı elle yapmak için `scope.preload(...)` veya `scope.preload_async(...)`
+kullan. Son kullanan bölüm kapanınca önbellek girdisi kaldırılır. Başka bir
+bölümün veya oyunun genelinde yüklenen ortak varlıklar önbellekte kalır.
+
+```python
+scope.preload('res://ui/door.png')
+
+async def open_door():
+    await game.wait(0.5)
+    args, kwargs = await game.wait_signal(button.pressed)
+    door.open()
+
+scope.spawn(open_door())
+```
+
+`game.spawn(...)` görevi oyun ömrüne, `scope.spawn(...)` ise açık bölüme bağlar.
+Kapsam kapanınca bekleyen görev iptal edilir. Bu görevler ana oyun döngüsünde
+ilerler. Dosya hazırlığı için `preload_async` işçileri kullanılabilir.
+
+`game.time_scale = 0.5` dünyayı yarı hızda çalıştırır. Dünya fiziği,
+animasyon ve `game.wait` bu hızı kullanır. Ekran katmanındaki arayüz normal
+hızda kalır. Bir süreyi gerçek zamanla beklemek için `unscaled=True` ver.
+
+### Arka plandan güvenli dönüş
+
+Android'de oyun arka plana girdiğinde motor simülasyonu ve sesi duraklatır.
+Masaüstünde aynı davranışı açmak için `Game(suspend_on_focus_loss=True)`
+kullan veya proje ayarına ekle.
+
+```toml
+[window]
+suspend_on_focus_loss = true
+```
+
+Otomatik kayıt için `game.suspending.connect(save_checkpoint)` kullan.
+`game.resumed` geri dönüşü bildirir. Motor basılı girişleri temizler ve
+arka planda geçen süreyi fizik hesabına katmaz.
+
 ### Yükleme ekranlı bölüm geçişi
 
 ```python
@@ -256,6 +312,18 @@ A* yanındaki sayı o karedeki yol sorgusu sayısıdır.
 `game.debug.peak_frame_ms` ile okunur. Bölümlerin süreleri `game.debug.profile_ms`,
 yol sorgusu sayısı ise `game.debug.path_queries` üzerinden okunur.
 `game.debug.show_profile = False` süre toplamayı kapatır.
+
+**Shift+F3** son 600 tamamlanmış kareyi JSON dosyası olarak kaydeder
+(60 FPS'te yaklaşık 10 saniye). Debug kısayolunu değiştirdiysen Shift ile o
+tuşa bas. Kayıt, debug açıkken F3 katmanı gizli olsa da toplanır. Dosya
+yolu terminale yazılır. Aynı kaydı koddan `game.debug.save_profile()` ile
+alıp dönen dosya yolunu kullanabilirsin.
+
+Dosya `game.saves.root / 'profiles'` altında oluşturulur. İlk bakışta
+`slowest_frame` alanından en uzun kareyi bulabilirsin. Her karede toplam
+süre, bölüm süreleri, çizim çağrıları ve A* sorgu sayısı yer alır. Toplam
+kare süresi aynı karenin olay işlemesinden ekran sunumunun sonuna kadar
+ölçülür.
 
 F3'teki `Draw calls`, son karede oyun penceresine ve motorun ara yüzeylerine
 yapılan çizim çağrılarını sayar. Debug katmanının kendi çizimi sayıya girmez.

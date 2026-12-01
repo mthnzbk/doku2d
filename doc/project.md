@@ -234,3 +234,37 @@ sistem klavyesi açılır. `LineEdit` klavyedeki Bitti tuşuyla
 `text_submitted` sinyali gönderir. `TextEdit` Enter ile yeni satır ekler.
 Şifre görünümü etkin `LineEdit` alanlarında şifre klavyesi açılır.
 Klavye açıldığında oyun görünümü ekranda kalan alana sığar.
+
+## Şifreli varlık paketi
+
+`--protect-assets` oyunun varlık dizinini proje kimliğiyle adlandırılmış bir
+`.dpk` dosyasına dönüştürür. Örneğin Kavakyeli için `kavakyeli.dpk` üretilir.
+Her varlık önce sıkıştırılır ve ayrı bir AES-GCM anahtarıyla şifrelenir.
+Varlık adları şifreli dizinde tutulur. Paketin anahtarı, o oyun derlemesine
+özel yerel okuyucuya gömülür.
+
+Her derlemede koruma kullanmak için `doku2d.toml` dosyasındaki `[build]`
+bölümüne `protect_assets = true` ekle. Ayar masaüstü derlemelerinde ve Android
+derleme ve çalıştırma komutlarında geçerlidir. Varsayılan değer `false`.
+
+```sh
+python -m pip install -e ".[build,protection]"
+doku2d build --protect-assets
+doku2d build android --protect-assets
+doku2d build android release --protect-assets
+doku2d run android --protect-assets
+```
+
+Masaüstü desteği Windows ve Linux içindir. Windows derleyicisi `protection`
+eklentisiyle kurulur. Linux derleme makinesinde C derleyicisi, Python geliştirme
+başlıkları ve OpenSSL geliştirme paketi gerekir. Android’de okuyucu mevcut NDK
+ile derlenir.
+
+Varlık yolları `res://` ile kullanılmaya devam eder. Kendi dosya okuyucun
+varsa `game.resources.read_bytes(path)` veya `get_text(path)` kullan.
+Doğrudan çağrılan `TiledParser.parse` için `resources=game.resources`
+verilebilir. Uzun müzik dosyaları gerektiğinde belleğe bütünüyle alınır.
+Windows ve Android, uygulama simgesinin bir kopyasını kendi paket biçimlerinde
+tutar ve oyun açılmadan önce gösterebilir.
+Çevrimdışı oyunda derlenmiş okuyucuyu veya çalışan oyunu inceleyen biri
+anahtarı veya çözülmüş varlıkları elde edebilir.

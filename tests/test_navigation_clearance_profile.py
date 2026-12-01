@@ -1,9 +1,13 @@
+import json
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from sfml.graphics import RenderTexture
+from sfml.window import Event
 
-from doku2d import AnimatableBody, Area, CharacterBody, Entity, Game, MapData, TileMap, TileSet
+from doku2d import AnimatableBody, Area, CharacterBody, Entity, Game, Key, MapData, TileMap, TileSet
 
 
 class ClearanceAndProfileTests(TestCase):
@@ -97,7 +101,8 @@ class ClearanceAndProfileTests(TestCase):
         self.assertFalse(any(game.debug.profile_ms.values()))
 
     def test_window_profile_publishes_polling_rendering_and_presentation_together(self):
-        game = Game(size=(320, 180), debug=True)
+        save_dir = self.enterContext(TemporaryDirectory())
+        game = Game(size=(320, 180), debug=True, debug_key=Key.F8, save_dir=save_dir)
         window = Mock(is_open=True, events=())
         clock = Mock()
         clock.restart.return_value.seconds = .012
@@ -105,11 +110,25 @@ class ClearanceAndProfileTests(TestCase):
         ticks = (0, .002, .002, .005, .005, .008, .008, .019)
         with (patch('doku2d.rendering.targets.MeasuredWindow', return_value=window),
               patch('doku2d.core.game.Clock', return_value=clock),
+              patch('doku2d.core.game.perf_counter', side_effect=(0, .019)),
               patch('doku2d.core.debug.perf_counter', side_effect=ticks),
               patch.object(game, '_render_frame')):
             game.run(max_frames=1)
         for section, elapsed in {'events': 2, 'update': 3, 'render': 3, 'present': 11}.items():
             self.assertAlmostEqual(game.debug.profile_ms[section], elapsed)
         self.assertAlmostEqual(game.debug.peak_frame_ms, 12)
+        event = SimpleNamespace(type=Event.KEY_PRESSED, code=Key.F8, shift=True)
+        with patch('builtins.print'):
+            self.assertTrue(game.debug._event(event))
+            self.assertTrue(game.debug._event(event))
+        self.assertFalse(game.debug.visible)
+        report_path, = (game.saves.root / 'profiles').glob('*.json')
+        report = json.loads(report_path.read_text(encoding='utf-8'))
+        frame, = report['frames']
+        self.assertEqual(report['slowest_frame'], frame['frame'])
+        self.assertAlmostEqual(frame['frame_ms'], 19)
+        self.assertEqual(frame['sections_ms'], game.debug.profile_ms)
         game.debug.show_profile = False
         self.assertEqual(game.debug.peak_frame_ms, 0)
+        with self.assertRaises(RuntimeError):
+            game.debug.save_profile()

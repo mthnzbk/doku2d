@@ -77,6 +77,26 @@ Radyal dolum ve HDR renk seçimi uygulanmamıştır. RichLabel tam bir belge
 veya HTML motoru değildir. TextEdit temel düzenleme sağlar, işletim sisteminin
 IME aday penceresini uygulama içinde yönetmez.
 
+### Dokuz dilimli çerçeve
+
+Bir çerçeve PNG'sini `NinePatchRect` denetimine ver. `patch_margin` kaynak
+görseldeki köşe sınırlarını sol, üst, sağ, alt sırasıyla piksel cinsinden
+belirtir. Denetimi büyüttüğünde kenarlar uzar, köşeler boyutunu korur.
+
+```python
+from doku2d import NinePatchRect
+
+frame = game.add(NinePatchRect())
+frame.texture = game.resources.get_texture('res://ui/inventory-frame.png')
+frame.patch_margin = (8, 8, 8, 8)
+frame.size = (320, 180)
+frame.draw_center = False  # Yalnızca çerçeveyi çiz.
+```
+
+Desenli kenarları tekrar etmek için `frame.edge_mode = 'tile'` ata. Kenar
+sonuna kalan bölümde desenin gereken kısmı çizilir. Varsayılan `'stretch'`
+kenarları uzatır.
+
 ## Tree
 
 ```python
@@ -152,6 +172,12 @@ klasöründen başlar. Font belirtilmezse motorun Noto Sans fontu kullanılır.
 Ek odak çerçevesi `show_focus=True` ile açılır.
 
 ## Dokunmatik kontroller
+
+Android'de ekrana bağlanan denetimler çentik, sistem çubukları ve kenardan
+başlayan sistem jestleri için ayrılan alanın içine yerleşir. Özel çizim veya
+elle konumlandırılan HUD için `game.safe_area` mantıksal ekran koordinatlarında
+`(x, y, genişlik, yükseklik)` verir. Tüm ekrana yayılacak bir dekoratif denetim
+için `control.use_safe_area = False` kullan.
 
 `TouchScreenButton` aynı anda birden fazla parmağı izleyebilir. `action`
 atandığında durum `game.ui.is_action_pressed(action)` ile okunur.
@@ -242,3 +268,20 @@ en = "locale/en.json"
 
 Yollar varlık dizinine göredir ve normal derlemeye dahil edilir.
 `persist_preferences=True` açıksa seçilen dil de ayarlara kaydedilir.
+
+### Geliştirme sırasında kataloğu yeniden yükleme
+
+Yüklü diller arasında geçmek için `game.locale` değerini değiştirmen yeterli.
+Bir JSON kataloğunu düzenledikten sonra aynı dildeki yeni metinleri görmek
+için aşağıdaki çağrıları oyunun kendi debug tuşuna veya menüsüne bağlayabilirsin.
+
+```python
+path = 'res://locale/tr.json'
+game.resources.unload(path)
+game.localization.load_catalog('tr', path)
+```
+
+`unload` önbellekteki dosya içeriğini temizler. `load_catalog` dosyayı yeniden
+okur ve yeni ya da değişen çevirileri mevcut kataloğa işler. JSON'dan silinen
+anahtarlar oyun yeniden başlatılana kadar bellekte kalır.
+Şifreli `.dpk` dağıtımında katalog değişiklikleri için paketi yeniden derle.

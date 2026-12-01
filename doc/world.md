@@ -52,7 +52,7 @@ Parser pencere açmaz ve GPU dokusu oluşturmaz. Sonuç `MapData` nesnesidir:
 
 Desteklenenler:
 
-- Orthogonal haritalar: TMX ve JSON (`.tmj`, `.json`).
+- Orthogonal ve isometric haritalar: TMX ve JSON (`.tmj`, `.json`).
 - Gömülü veya harici TSX/TSJ tileset'ler; bir haritada birden fazla tileset.
 - Atlas ve ayrı resimlerden oluşan tileset'ler; margin, spacing ve tile offset.
 - Dizi, TMX XML tile listesi, CSV ve Base64; sıkıştırmasız, zlib ve gzip verisi.
@@ -62,11 +62,34 @@ Desteklenenler:
 - Nesne kimliği, adı, sınıfı/türü, konumu, boyutu, dönüşü, noktaları ve custom property'leri.
 - Dosya property'leri ile görsel yollarının ilgili TMX/TSX/JSON dosyasına göre çözülmesi.
 
-Isometric/staggered/hexagonal haritalar, zstd ve harici object template'leri henüz
-desteklenmez; parser açık hata verir. Tile object hizalaması bottom-left olmalıdır.
+Staggered ve hexagonal haritalar, zstd ve harici object template'leri için
+parser açık hata verir. Orthogonal karo nesneleri bottom-left hizalaması kullanır.
 Edge Wang setleri autotile kurallarına çevrilir. Otomatik Tiled çarpışmaları ve
 animasyonlu autotile için [platform rehberine](platform.md) bakın.
 Metin/polygon gibi nesneler metadata'dır; otomatik GUI veya şekil çizimine dönüşmez.
+
+### İzometrik TileMap
+
+Tiled'da haritanın yönelimini **Isometric** seçip `.tmj` veya `.tmx` olarak
+kaydet. Yürünebilir karoları ve engelleri harita üzerinde işaretle. Yol bulma
+satır ve sütun koordinatlarıyla çalışırken motor bu karoları ekranda elmas
+biçiminde yerleştirir.
+
+Normal `load_map` çağrısı haritanın yönelimini dosyadan
+okur. Bir dünya noktasının hangi karoya düştüğünü `world_to_map` ile bulur,
+rotayı `find_path` ile hesaplar ve karo konumlarını `map_to_world` ile tekrar
+dünya koordinatlarına çevirirsin.
+
+```python
+tilemap = game.add(game.resources.load_map('res://maps/town.tmj'))
+start = tilemap.world_to_map(player.position)
+goal = tilemap.world_to_map(clicked_world_position)
+route = [tilemap.map_to_world(cell) for cell in tilemap.find_path(start, goal)]
+```
+
+Örtüşen karakterleri ve bağımsız nesneleri aynı `Canvas(y_sort=True)` üzerinde
+ve aynı `z_index` değerinde çiz. `y_sort_offset` ile sıralama noktasını ayak
+hizasına taşıyabilirsin.
 
 ### Nesneler ve custom property'ler
 
@@ -82,6 +105,25 @@ speed = spawn.properties.get("speed", 220)
 koordinatlarıdır; grup/katman offset'leri zaten eklenmiştir. Property türü `object`
 olan değerler nesne kimliği olarak korunur. Dünya içindeki `visible`, nesnenin
 kendi görünürlüğüdür; katmanın görünürlüğü ayrıca uygulanır.
+
+### Tiled nesnelerinden oyun nesnesi oluşturma
+
+Tiled'da bir nesne katmanına nokta ekle. Noktanın sınıfını `Chest` yap ve
+`loot` adında bir metin özelliği ekleyip örneğin `iron_key` değerini ver.
+Oyunda haritayı yükle ve sahneye eklemeden önce bu sınıfın hangi nesneyi
+oluşturacağını tanımla.
+
+```python
+world = game.resources.load_map('res://maps/village.tmj')
+world.register_object('Chest', lambda marker: Chest(loot=marker.properties['loot']))
+game.add(world)
+```
+
+`Chest` oyunun kendi sınıfıdır. Motor her eşleşen işaretçiyi bir kez işleyip
+oluşturulan sandığı işaretçinin dünya konumuna yerleştirir. Özel özellikleri
+nasıl okuyacağını geliştirici belirler. Harita kaldırılınca motor, haritaya
+ait oluşturulmuş nesneleri de kaldırır. Kayıtlı bir sınıfı olmayan işaretçiler
+`world.objects` üzerinden okunabilir.
 
 ## Elle harita oluşturma ve hücre düzenleme
 
@@ -261,6 +303,70 @@ varsayılan olarak `SFX` grubuna bağlıdır. Kendi ses seviyeleri master ve gru
 seviyeleriyle çarpılır. `PositionalAudio` buna uzaklık etkisini de uygular.
 Grup seviyeleri ve mute, çalmakta olan seslere yansır. Mute oynatmayı durdurmaz.
 
+## Ses varyasyonları, yankı bölgeleri ve öncelik
+
+### Ses varyasyonları
+
+Bir efektin kayıtlarını `SoundCue` içinde topla. Her `play()` çağrısında
+motor kayıtlardan birini ve belirtilen aralıkta bir perde değeri seçer.
+Örnekte karakter her adım attığında `steps.play()` çağırır.
+
+```python
+from doku2d import SoundCue
+
+grass_step = SoundCue(
+    ['res://audio/grass-1.wav', 'res://audio/grass-2.wav'],
+    pitch_range=(0.95, 1.05),
+)
+steps = game.add(AudioPlayer(grass_step, bus='SFX'))
+steps.play()
+```
+
+### Yankı bölgeleri
+
+Yankının duyulacağı bölgenin merkezini ve boyutunu dünya koordinatlarında
+belirt. Dinleyici bölgeye girip çıktıkça efekt `fade` süresinde değişir.
+`wet` yankının karışımdaki payıdır. Bu örnekte efekt `SFX` grubuna uygulanır.
+Yankı kısa, belleğe yüklenmiş sesler için üretilir.
+
+```python
+from doku2d import AudioReverbZone
+
+game.add(AudioReverbZone(position=(640, 320), size=(300, 180),
+                         bus='SFX', wet=0.35, fade=0.25))
+```
+
+### Ses önceliği
+
+Bir ses grubunda aynı anda kaç ses çalabileceğini belirle. Yüksek `priority`
+değeri gerektikçe daha düşük öncelikli bir sese ayrılan yeri alır. Örneğin
+uyarı sesi, grup dolduğunda ortam efektinin önüne geçebilir.
+
+```python
+game.audio['SFX'].voice_limit = 24
+leaves = game.add(AudioPlayer('res://audio/leaves.wav', bus='SFX', priority=0))
+warning = game.add(AudioPlayer('res://audio/warning.wav', bus='SFX', priority=10))
+```
+
+### Ses engelleme ve müzik geçişi
+
+`occlusion_mask` sesi kesebilen çarpışma katmanlarını seçer. Dinleyiciyle
+kaynak arasında bu katmandan bir gövde varsa kazanç `occluded_gain` oranıyla
+çarpılır. Tamponlu sesin tizleri de azalır. Akışlı ses yalnızca kısılır.
+
+```python
+water = game.add(PositionalAudio('res://audio/water.wav', position=(500, 300),
+                                 occlusion_mask=2, occluded_gain=0.35))
+exploration = game.add(AudioPlayer('res://audio/explore.ogg', bus='Music',
+                                    stream=True, loop=True, loop_region=(4, 28)))
+combat = game.add(AudioPlayer('res://audio/combat.ogg', bus='Music', stream=True, loop=True))
+exploration.play()
+game.audio.crossfade_music(exploration, combat, duration=0.8)
+```
+
+`loop_region` başlangıç ve bitiş saniyelerini alır. Parça ilk kez baştan çalar,
+sonraki tekrarlar belirlenen aralıkta kalır.
+
 ## TileMap üzerinde yol bulma
 
 ```python
@@ -340,3 +446,49 @@ katabilirsin. Birden fazla NPC arasında geçiş önceliği ayrılmaz.
 Doğrudan yol sorgusunda `tilemap.find_path(baslangic, hedef, agent=npc)` aynı
 boyut ve çarpışma hesabını kullanır. Oyun dışında harita verisini sorgularken
 `radius=6` ile geçit genişliğini kontrol edebilirsin.
+
+### Köprü üstü ve altı için yol bulma
+
+1. Tiled'da `zemin` ve `kopru` adında iki yürüyüş katmanı oluştur. Yürünebilir
+   karoları ve engelleri ait oldukları katmanda işaretle. Aynı karo konumu iki
+   katmanda da yürünebilir olabilir.
+2. Katmanların bağlandığı her merdiven veya rampa için başlangıç ve bitiş
+   karosunu, her iki ucun katmanını ve geçiş yönünü belirt. Köprünün üst ve alt
+   yolları yalnızca bu geçişler üzerinden birbirine bağlanır.
+3. Karakterin başlangıç katmanını belirle. Yol bulma hedefinde karo konumuyla
+   birlikte katmanı da ver. Karakter rampayı tamamladığında yürüyüş ve
+   çarpışma katmanı geçişin bitişindeki katmana geçer.
+
+Örneğin köprünün ortasındaki bir NPC, kendi hizasında köprünün altında duran
+hedefe ulaşmak için önce rampaya gider, ardından zeminde ilerler.
+
+```python
+from doku2d import LayeredNavigation
+
+navigation = LayeredNavigation(tilemap)
+navigation.add_layer('zemin', walkable='Ground', blocked='GroundWalls',
+                     collision_layer=1, collision_mask=1)
+navigation.add_layer('kopru', walkable='Bridge', blocked='BridgeWalls',
+                     collision_layer=2, collision_mask=2)
+navigation.connect(('zemin', 10, 4), ('kopru', 11, 4))
+route = navigation.find_path(('zemin', 4, 4), ('kopru', 15, 4))
+navigation.follow(npc, 'zemin', ('kopru', 15, 4), speed=90)
+```
+
+Tiled çarpışmalarında her düzeyin `collision_layer` maskesi, o düzeye ait
+gövdelerin maskesiyle eşleşmelidir. Tek yönlü rampada `bidirectional=False`
+ver. Rampanın iki ucu yürünebilir katmanlar üzerinde olmalıdır.
+
+### Görüş alanı ve keşif sisi
+
+Oyuncuyu veya bir konum işlevini `FogOfWar` nesnesine ver. `radius` karo
+cinsindendir. `blocked_layers` görüşü kapatan karo katmanlarını seçer.
+
+```python
+from doku2d import FogOfWar
+
+fog = game.add(FogOfWar(tilemap, player, radius=8, blocked_layers='Walls'))
+```
+
+`fog.visible_cells` şu anda görülen karoları, `fog.seen_cells` daha önce
+keşfedilmiş karoları içerir. Mini harita aynı kümeleri okuyabilir.
