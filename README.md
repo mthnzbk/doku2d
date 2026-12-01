@@ -5,7 +5,7 @@ Doku2D is a Python engine for 2D games. Register game objects with `Game`, manag
 ## Install
 
 ```sh
-python -m pip install "doku2d>=1.0.0rc4,<2"
+python -m pip install "doku2d>=1.0.0rc5,<2"
 doku2d create my-game
 cd my-game
 doku2d run

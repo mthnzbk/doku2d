@@ -19,13 +19,18 @@
 Motorun kurulu olduğu Python ortamında derleme eklentisini kur. İkinci komutu `doku2d.toml` dosyasının bulunduğu oyun klasöründe çalıştır.
 
 ```sh
-python -m pip install "doku2d[build]>=1.0.0rc4,<2"
+python -m pip install "doku2d[build]>=1.0.0rc5,<2"
 doku2d build
 ```
 
 Komut çalıştırılabilir dosyanın yolunu yazar. Windows'ta yeniden derlemeden önce oyunu kapat. Derleme başarısız olursa önceki çıktı yerinde kalır.
 
 Şifreli varlık paketi için `doku2d[build,protection]` kur. Ardından `doku2d build --protect-assets` kullan veya proje dosyasında `build.protect_assets = true` ayarla. Linux'ta Python ve OpenSSL geliştirme paketleri de gerekir. [Varlık koruması](projecttr.md#şifreli-varlık-paketi)
+
+Windows'ta derlenen oyun doğrudan kendi penceresinde açılsın istiyorsan
+`doku2d.toml` içindeki `[build]` tablosuna `windows_console = false` ekle.
+Yeniden derleme, bağımsız uygulama klasöründe `[storage].directory` altında
+tutulan mevcut oyun kayıtlarını korur.
 
 ## Motor deposundan derleme
 

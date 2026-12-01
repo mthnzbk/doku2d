@@ -17,7 +17,7 @@ Windows'ta Python 3.11 veya 3.12 kullanıyorsan `-3.13` yerine kendi sürümün�
 2. Motoru PyPI'den kur, projeyi oluştur ve aç.
 
 ```sh
-python -m pip install "doku2d>=1.0.0rc4,<2"
+python -m pip install "doku2d>=1.0.0rc5,<2"
 doku2d create grove
 cd grove
 doku2d run

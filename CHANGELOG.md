@@ -2,8 +2,15 @@
 
 [TR](CHANGELOGtr.md)
 
-## Unreleased
+## 1.0.0rc5
 
+- Added `build.windows_console` for Windows GUI executables. Reduced debug overlay work for off-screen shapes and updated only animated cells when a packed tile atlas advances.
+- Preserved project-local save directories when rebuilding a standalone application.
+- Aligned unrotated pixel-snapped canvases and integer-scaled output to the pixel grid while keeping compatible sprites batched. Synchronized animated tiles across streamed map regions and reduced area-overlap work in collision-heavy maps.
+- Fixed level transition cancellation and released preloaded assets with the incoming scope. Cancelling a transition during its builder leaves the old scope and camera active.
+- Started with default preferences when `settings.json` is invalid and backed up the original file before saving new preferences. A save slot removed during loading now returns the supplied default.
+- Kept Android device discovery usable when another ADB installation or optional WSL lookup fails.
+- Fixed same-frame cancellation of entity and service additions, discarded queued objects after a failed replacement and deferred reconnected signal listeners to the next emission.
 - Documented the generated `doku2d.toml` and `pyproject.toml` settings with inline comments. Optional settings are available as commented examples.
 - Added a clickable class index, inherited-member links and Android build and run functions to the API reference.
 - Split the root README and module guides into English and Turkish. Moved public documentation to `docs/`.

@@ -39,7 +39,7 @@ Constructor: `Canvas(name='World', *, order=0, screen_space=False, parallax=(1, 
 | `name` | Property | The current name value. |
 | `order` | Property | The current order value. |
 | `parallax` | Property | The current parallax value. |
-| `pixel_snap` | Property | Align draw origins to logical pixels without moving game entities. |
+| `pixel_snap` | Property | Align draw origins and an unrotated view to logical pixels. |
 | `screen_space` | Property | The current screen space value. |
 | `y_sort` | Property | Use depth anchors to order objects on each z_index in this canvas. |
 
@@ -425,7 +425,7 @@ Base type: `Mapping`.
 
 ### SaveError
 
-SaveError engine type. [Source](../doku2d/core/storage.py#L12)
+SaveError engine type. [Source](../doku2d/core/storage.py#L13)
 
 Constructor: `SaveError(of correct type).`.
 
@@ -439,7 +439,7 @@ Base type: `ValueError`.
 
 ### SaveStore
 
-SaveStore engine type. [Source](../doku2d/core/storage.py#L24)
+SaveStore engine type. [Source](../doku2d/core/storage.py#L25)
 
 Constructor: `SaveStore(root=None, *, app_id='doku2d-game')`.
 
@@ -454,9 +454,9 @@ Constructor: `SaveStore(root=None, *, app_id='doku2d-game')`.
 
 ### Settings
 
-A MutableMapping is a generic container for associating [Source](../doku2d/core/storage.py#L58)
+A MutableMapping is a generic container for associating [Source](../doku2d/core/storage.py#L60)
 
-Constructor: `Settings(store, defaults=None)`.
+Constructor: `Settings(store, defaults=None, *, recover=False)`.
 
 Base type: `MutableMapping`.
 
@@ -523,7 +523,7 @@ Inherited members
 
 Reads doku2d.toml and resolves paths relative to the project. [Source](../doku2d/config.py#L8)
 
-Constructor: `ProjectConfig(file: pathlib._local.Path, title: str, app_id: str, entry: pathlib._local.Path, assets: pathlib._local.Path, output: pathlib._local.Path, width: int = 960, height: int = 540, fps_limit: int = 60, physics_fps: int = 60, save_dir: pathlib._local.Path \| None = None, window_size: tuple[int, int] \| None = None, scale_mode: str = 'fit', theme: pathlib._local.Path \| None = None, debug: bool = False, debug_key: str \| None = 'F3', persist_preferences: bool = False, locale: str = 'en', fallback_locale: str = 'en', catalogs: dict = <factory>, physics_interpolation: bool = False, vsync: bool = False, window_icon: pathlib._local.Path \| None = None, build_icon: pathlib._local.Path \| None = None, protect_assets: bool = False, suspend_on_focus_loss: bool \| None = None) -> None`.
+Constructor: `ProjectConfig(file: pathlib._local.Path, title: str, app_id: str, entry: pathlib._local.Path, assets: pathlib._local.Path, output: pathlib._local.Path, width: int = 960, height: int = 540, fps_limit: int = 60, physics_fps: int = 60, save_dir: pathlib._local.Path \| None = None, window_size: tuple[int, int] \| None = None, scale_mode: str = 'fit', theme: pathlib._local.Path \| None = None, debug: bool = False, debug_key: str \| None = 'F3', persist_preferences: bool = False, locale: str = 'en', fallback_locale: str = 'en', catalogs: dict = <factory>, physics_interpolation: bool = False, vsync: bool = False, window_icon: pathlib._local.Path \| None = None, build_icon: pathlib._local.Path \| None = None, protect_assets: bool = False, suspend_on_focus_loss: bool \| None = None, windows_console: bool = True) -> None`.
 
 | Member | Type | Summary |
 |---|---|---|
@@ -556,6 +556,7 @@ Constructor: `ProjectConfig(file: pathlib._local.Path, title: str, app_id: str, 
 | `width` | Property | The current width value. |
 | `window_icon` | Property | The current window icon value. |
 | `window_size` | Property | The current window size value. |
+| `windows_console` | Property | Returns True when the argument is true, False otherwise. |
 
 ## Graphics, TileMap and camera
 
@@ -1209,7 +1210,7 @@ Inherited members
 
 ### TileMap
 
-Loads and edits tile layers and converts cells to world coordinates. [Source](../doku2d/rendering/tilemap.py#L578)
+Loads and edits tile layers and converts cells to world coordinates. [Source](../doku2d/rendering/tilemap.py#L595)
 
 Constructor: `TileMap(data=None, *, tile_set=None, tile_size=None, name=None, collisions=False, resources=None)`.
 
@@ -3655,7 +3656,7 @@ Constructor: `SpriteBatch()`.
 | Member | Type | Summary |
 |---|---|---|
 | `add(self, entity, sprite, position, quad)` | Method | Add. |
-| `begin(self, target, view, owner)` | Method | Begin. |
+| `begin(self, target, view, owner, *, snapped=False)` | Method | Begin. |
 | `end(self)` | Method | End. |
 | `flush(self)` | Method | Flush. |
 

@@ -19,13 +19,17 @@
 Install the build extra in the same environment where you installed the engine. Run the second command in the folder that contains `doku2d.toml`.
 
 ```sh
-python -m pip install "doku2d[build]>=1.0.0rc4,<2"
+python -m pip install "doku2d[build]>=1.0.0rc5,<2"
 doku2d build
 ```
 
 The command prints the executable path. Closing the game before rebuilding lets the builder replace an existing output on Windows. A build failure leaves the previous output in place.
 
 For an encrypted asset pack, install `doku2d[build,protection]`, then use `doku2d build --protect-assets` or set `build.protect_assets = true` in the project. Linux also needs Python and OpenSSL development packages. [Asset protection](project.md#protected-assets)
+
+For a Windows game that opens directly in its window, set `windows_console = false` in the `[build]` table of `doku2d.toml`. This applies to the compiled executable.
+
+A rebuild preserves existing saves stored at the project's configured `[storage].directory` within the standalone folder.
 
 ## From a repository checkout
 

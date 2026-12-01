@@ -17,7 +17,7 @@ If you use Python 3.11 or 3.12 on Windows, replace `-3.13` with that version.
 2. Install the engine from PyPI and open the starter.
 
 ```sh
-python -m pip install "doku2d>=1.0.0rc4,<2"
+python -m pip install "doku2d>=1.0.0rc5,<2"
 doku2d create grove
 cd grove
 doku2d run

@@ -60,4 +60,4 @@ The four edge bits are north 1, east 2, south 4 and west 8. East plus west is ma
 
 Use `set_terrain()` for one cell and `erase_cell()` to remove it. Adjacent tiles update with the edit. Tiled edge Wang sets supply rules named `Set/Color`. Mixed or corner Wang data stays in the parsed data and can be paired with manually defined blob rules. Use `update_terrain()` after changing a rule.
 
-Tiles in the map share an animation clock. Edits preserve the current animation phase. An artwork frame change keeps collision geometry intact. Use `durations` to assign a time in seconds to each frame.
+Tiles in the map share an animation clock. Regions in the same `TileMapStream` also share a clock, so newly loaded regions join an animation at its current frame. Edits preserve the current animation phase. An artwork frame change keeps collision geometry intact. Use `durations` to assign a time in seconds to each frame.

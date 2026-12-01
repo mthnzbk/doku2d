@@ -2,10 +2,16 @@
 
 [EN](CHANGELOG.md)
 
-## Yayımlanmamış
+## 1.0.0rc5
 
+- Windows derlemesinde konsol penceresini kapatmak için `build.windows_console` eklendi. Debug çizimi kamera dışındaki şekilleri atlar. Aynı atlası kullanan karo parçalarında animasyon ilerlerken yalnızca değişen karolar güncellenir.
+- Masaüstü uygulaması yeniden derlenirken paket içindeki proje kayıt dizini korunur.
+- Piksel hizalama açıkken dönmeyen kamera ve tam sayı ölçekli çıktı ekran pikseline hizalanır. Uyumlu sprite'lar gruplu çizilmeye devam eder. Harita parçaları animasyon zamanını paylaşır ve alan algılayıcıları yalnızca seçili çarpışma katmanlarını tarar.
+- Bölüm geçişinin iptali düzeltildi. Önceden yüklenen kaynaklar yeni bölümle birlikte temizlenir. Kurulum sırasında iptal edilen geçiş eski bölümü ve kamerayı korur.
+- Bozuk `settings.json` varsa oyun varsayılan tercihlerle açılır ve yeni tercihler kaydedilmeden önce dosyanın yedeği alınır. Okuma sırasında silinen kayıt yuvası verilen varsayılan değeri döndürür.
+- Bir ADB kurulumu veya WSL aygıt sorgusu hata verdiğinde Android cihaz seçimi çalışan ADB ile devam eder.
+- Eklendiği karede kaldırılan nesne ve servisler kaydolmaz. Başarısız sahne değişiminde kuyruğa alınan nesneler temizlenir. Yeniden bağlanan sinyal dinleyicisi bir sonraki yayını bekler.
 - Eğitim, temiz RC4 kurulumu, bağımsız Windows ve Linux çıktıları, Android emülatör APK'sı ve imzalı Android AAB ile doğrulandı.
-
 - Yeni proje şablonlarındaki `doku2d.toml` ve `pyproject.toml` ayarlarına satır
   sonu açıklamaları eklendi. İsteğe bağlı Doku2D ayarları yorumlu geliyor.
 - API başvurusuna tıklanabilir sınıf dizini ve kalıtılan üyelere bağlantılar

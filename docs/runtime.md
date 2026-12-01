@@ -30,13 +30,17 @@ print(data['score'])
 
 Saves use named JSON slots. The engine writes them atomically. Use `game.settings` for settings, `game.settings.save()` to write immediately and `game.saves.list_slots()` to inspect progress slots. Choose a different data location with `[storage].directory` in the project. With `[preferences].persist = true`, the game remembers user language, input overrides and audio levels. The game owns any migration between its save formats.
 
+If the preference file is invalid, the game starts with default settings and logs a warning. Before saving new settings, it copies the original file to `settings-invalid-*.json.bak` in the save directory.
+
 ## Layers, scaling and transitions
 
 `CanvasGroup` composites its members onto one surface so tint and opacity affect the group together. `AmbientLight` changes a canvas's ambient color and `DayNightCycle` animates it. Assign an effect with `Canvas.material`. [Graphics guide](graphics.md)
 
-The logical `size` is separate from the physical `window_size`. `fit` preserves the aspect ratio, `integer` uses whole-number scales when possible and `stretch` fills the window. Use `window_to_screen` for input in a HUD or `window_to_world` to pick a world point. Points in the bars can return `None`. The inverse conversions are `screen_to_window` and `world_to_window`. `game.world.pixel_snap = True` snaps rendering to the logical pixel grid.
+The logical `size` is separate from the physical `window_size`. `fit` preserves the aspect ratio, `integer` uses whole-number scales when possible and `stretch` fills the window. Use `window_to_screen` for input in a HUD or `window_to_world` to pick a world point. Points in the bars can return `None`. The inverse conversions are `screen_to_window` and `world_to_window`.
 
-`game.transition(build, old_scope=scope, preload=[...])` fades the scene, loads assets, builds a replacement scope and fades in. The callback receives the new scope. `prepare=` runs additional data preparation in the background and passes its result to the builder. Inspect `progress`, `finished` and `failed`. A failed setup leaves the old scope open.
+For pixel art, combine `game.world.pixel_snap = True` with integer scaling. This aligns an unrotated view and draw origins to the logical pixel grid and keeps compatible sprites batched. Physics and camera tracking retain fractional coordinates.
+
+`game.transition(build, old_scope=scope, preload=[...])` fades the scene, loads assets, builds a replacement scope and fades in. The callback receives the new scope. Assets in `preload` follow that scope's lifetime. `prepare=` runs additional data preparation in the background and passes its result to the builder. Inspect `progress`, `finished` and `failed`. A failed setup leaves the old scope open. Call `transition.destroy()` before the replacement to cancel.
 
 ## Tasks, time and focus
 

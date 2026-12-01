@@ -425,7 +425,7 @@ Kurucu: `Services(game)`.
 
 ### SaveError
 
-Geçersiz kayıt içeriği hatası. [Kaynak](../doku2d/core/storage.py#L12)
+Geçersiz kayıt içeriği hatası. [Kaynak](../doku2d/core/storage.py#L13)
 
 Kurucu: `SaveError(of correct type).`.
 
@@ -439,7 +439,7 @@ Kurucu: `SaveError(of correct type).`.
 
 ### SaveStore
 
-Adlandırılmış JSON kayıt yuvalarını okur ve atomik yazar. [Kaynak](../doku2d/core/storage.py#L24)
+Adlandırılmış JSON kayıt yuvalarını okur ve atomik yazar. [Kaynak](../doku2d/core/storage.py#L25)
 
 Kurucu: `SaveStore(root=None, *, app_id='doku2d-game')`.
 
@@ -454,9 +454,9 @@ Kurucu: `SaveStore(root=None, *, app_id='doku2d-game')`.
 
 ### Settings
 
-Kullanıcı ayarları için JSON destekli sözlük. [Kaynak](../doku2d/core/storage.py#L58)
+Kullanıcı ayarları için JSON destekli sözlük. [Kaynak](../doku2d/core/storage.py#L60)
 
-Kurucu: `Settings(store, defaults=None)`.
+Kurucu: `Settings(store, defaults=None, *, recover=False)`.
 
 Üst tür: `MutableMapping`.
 
@@ -523,7 +523,7 @@ Kalıtılan üyeler
 
 doku2d.toml ayarları ve çözülmüş proje yolları. [Kaynak](../doku2d/config.py#L8)
 
-Kurucu: `ProjectConfig(file: pathlib._local.Path, title: str, app_id: str, entry: pathlib._local.Path, assets: pathlib._local.Path, output: pathlib._local.Path, width: int = 960, height: int = 540, fps_limit: int = 60, physics_fps: int = 60, save_dir: pathlib._local.Path \| None = None, window_size: tuple[int, int] \| None = None, scale_mode: str = 'fit', theme: pathlib._local.Path \| None = None, debug: bool = False, debug_key: str \| None = 'F3', persist_preferences: bool = False, locale: str = 'en', fallback_locale: str = 'en', catalogs: dict = <factory>, physics_interpolation: bool = False, vsync: bool = False, window_icon: pathlib._local.Path \| None = None, build_icon: pathlib._local.Path \| None = None, protect_assets: bool = False, suspend_on_focus_loss: bool \| None = None) -> None`.
+Kurucu: `ProjectConfig(file: pathlib._local.Path, title: str, app_id: str, entry: pathlib._local.Path, assets: pathlib._local.Path, output: pathlib._local.Path, width: int = 960, height: int = 540, fps_limit: int = 60, physics_fps: int = 60, save_dir: pathlib._local.Path \| None = None, window_size: tuple[int, int] \| None = None, scale_mode: str = 'fit', theme: pathlib._local.Path \| None = None, debug: bool = False, debug_key: str \| None = 'F3', persist_preferences: bool = False, locale: str = 'en', fallback_locale: str = 'en', catalogs: dict = <factory>, physics_interpolation: bool = False, vsync: bool = False, window_icon: pathlib._local.Path \| None = None, build_icon: pathlib._local.Path \| None = None, protect_assets: bool = False, suspend_on_focus_loss: bool \| None = None, windows_console: bool = True) -> None`.
 
 | Üye | Tür | Kısa bilgi |
 |---|---|---|
@@ -556,6 +556,7 @@ Kurucu: `ProjectConfig(file: pathlib._local.Path, title: str, app_id: str, entry
 | `width` | Özellik | 'width' ayarı. |
 | `window_icon` | Özellik | Pencere açıldığında yüklenen simge dosyasının yoludur. |
 | `window_size` | Özellik | Pencerenin piksel cinsinden boyutudur. |
+| `windows_console` | Özellik | 'windows_console' ayarı. |
 
 ## Çizim, TileMap ve kamera
 
@@ -1209,7 +1210,7 @@ Kalıtılan üyeler
 
 ### TileMap
 
-Katmanları, koordinat dönüşümlerini ve hücre yol bulmayı yönetir. [Kaynak](../doku2d/rendering/tilemap.py#L578)
+Katmanları, koordinat dönüşümlerini ve hücre yol bulmayı yönetir. [Kaynak](../doku2d/rendering/tilemap.py#L595)
 
 Kurucu: `TileMap(data=None, *, tile_set=None, tile_size=None, name=None, collisions=False, resources=None)`.
 
@@ -3655,7 +3656,7 @@ Kurucu: `SpriteBatch()`.
 | Üye | Tür | Kısa bilgi |
 |---|---|---|
 | `add(self, entity, sprite, position, quad)` | Metot | Bu sisteme bir öğe ekler. |
-| `begin(self, target, view, owner)` | Metot | 'begin' işlemi. |
+| `begin(self, target, view, owner, *, snapped=False)` | Metot | 'begin' işlemi. |
 | `end(self)` | Metot | 'end' işlemi. |
 | `flush(self)` | Metot | 'flush' işlemi. |
 

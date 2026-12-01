@@ -293,3 +293,5 @@ Animasyon haritanın ortak zamanını kullanır: komşu eklemek, silmek veya yen
 hücre boyamak animasyonu başa döndürmez. Oyun durakladığında harita animasyonu
 da durur. Animasyonlu autotile da normal tile gibi çarpışma metadata'sı taşıyabilir;
 çarpışma bağlantı varyantı değişince yenilenir, görsel kare değişiminde yeniden kurulmaz.
+Aynı `TileMapStream` içindeki parçalar zamanı paylaşır. Yeni parça yüklendiğinde
+animasyon mevcut kareden devam eder.

@@ -179,6 +179,10 @@ Settings bir MutableMapping'dir; iç içe sözlük değişiklikleri de kapanış
 Sadece okumak yeni dosya oluşturmaz. Geçerli ayar verileri settings.json'a yazılır.
 İlerleme slotlarını settings'ten ayrı tut.
 
+`[preferences].persist = true` iken ayar dosyası bozuksa oyun varsayılan ayarlarla
+açılır ve günlüğe uyarı yazar. Yeni ayarlar kaydedilmeden önce eski dosya,
+kayıt dizinindeki `settings-invalid-*.json.bak` dosyasına kopyalanır.
+
 Varsayılan klasör uygulama app_id'sine göre kullanıcı veri dizinindedir:
 Windows LocalAppData, macOS Application Support, Linux XDG_DATA_HOME veya
 ~/.local/share altında doku2d/app_id. `game.saves.root` gerçek klasörü verir.
@@ -238,10 +242,10 @@ game.world.pixel_snap = True
 game.scale_mode = 'integer'
 ```
 
-Motor, kamera ve sprite dönüşümlerini uyguladıktan sonra çizim konumunu
-mantıksal piksel ızgarasına hizalar. Fizik, çarpışma ve kamera takibi kesirli
-konumlarla çalışmaya devam eder. HUD kendi `Canvas` ayarını kullanır.
-Piksel hizalama açık katmanlar normal sprite gruplamasını kullanmaz.
+Motor, dönmeyen kameranın görünümünü ve çizim başlangıç noktalarını mantıksal
+piksellere hizalar. Fizik, çarpışma ve kamera takibi kesirli konumlarla çalışır.
+Dönmeyen bir görünümde uyumlu sprite'lar gruplu çizilmeye devam eder.
+HUD kendi `Canvas` ayarını kullanır.
 
 ### Bölüm kaynakları ve asenkron akış
 
@@ -298,9 +302,11 @@ transition.failed.connect(on_level_error)     # on_level_error(error)
 ```
 
 Motor ekranı karartır, kaynakları hazırlar, yeni scope'u kurar ve ekranı açar.
+`preload` ile yüklenen kaynaklar yeni bölümün ömrünü izler.
 `prepare=` ile ek veri hazırlığını arka planda yapabilirsin. Bu durumda
 kurucu `build_next(scope, prepared)` biçimini alır. `progress` yüklemenin
 0–1 aralığındaki durumunu verir. Kurulum başarısız olursa eski scope açık kalır.
+Bölüm değişmeden önce geçişi iptal etmek için `transition.destroy()` çağır.
 
 ## Motorun debug katmanı
 

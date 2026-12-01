@@ -5,7 +5,7 @@ Doku2D, Python ile 2D oyun geliştirmek için bir motordur. Oyun nesnelerini `Ga
 ## Kurulum
 
 ```sh
-python -m pip install "doku2d>=1.0.0rc4,<2"
+python -m pip install "doku2d>=1.0.0rc5,<2"
 doku2d create benim-oyunum
 cd benim-oyunum
 doku2d run
