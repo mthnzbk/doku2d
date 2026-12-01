@@ -1,5 +1,25 @@
 # Sürüm notları
 
+## 1.0.0rc4
+
+- 1.0 özellik kapsamı donduruldu. Kararlı sürüme kadar hata düzeltmeleri,
+  uyumluluk, doğrulama ve belge güncellemeleri alınacak.
+- Android release derlemesi imzalı AAB üretir. Masaüstü ve Android paketleri,
+  proje ayarıyla her varlığı ayrı anahtarla şifrelenmiş `.dpk` içinde taşıyabilir.
+  GitHub doğrulaması açık varlıkları ve geçici anahtar dosyalarını denetler.
+- F3 kare geçmişi, asenkron oyun görevleri, bölüm kaynak önbelleği ve HUD'dan
+  bağımsız dünya hızı eklendi. Masaüstü ve Android arka plan geçişlerinde
+  takılı girişleri temizler.
+- Dokunma jestleri, Android güvenli ekran kenarları, kumanda ipucu simgeleri
+  ve desteklenen cihazlarda titreşim eklendi.
+- TileMap değişen çarpışma parçalarını yeniler. İzometrik haritalar, Tiled
+  işaretçilerinden nesne üretimi, katmanlı yol bulma, görüş alanı, keşif sisi,
+  fizik malzemeleri ve fizik bağlantıları eklendi.
+- Eğri rotalar, çizim maskeleri, yüzey yansımaları, yüzey izleri, piksel
+  hizalama ve dokuz dilimli çerçevelerde desenli kenar tekrarı eklendi.
+- Ses varyasyonları, yankı bölgeleri, engel arkasında ses azaltma, ses
+  önceliği, müzik döngü aralıkları ve parçalar arası geçiş eklendi.
+
 ## 1.0.0rc3
 
 - `doku2d build android` ARM64 telefonlar ve x86-64 emülatörler için

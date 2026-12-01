@@ -46,6 +46,9 @@ uyumluluk yalnızca çalışan Resource ve CanvasModulate adlarında korunur.
 
 ## 1.0 uyumluluk kapsamı
 
+1.0 özellik kapsamı `1.0.0rc4` ile donduruldu. Kararlı sürüme kadar değişiklikler
+hata düzeltmeleri, uyumluluk, doğrulama ve belgelere odaklanır.
+
 1.0 kararlı sürümüyle birlikte paket kökünden belgelenen sınıflar ve fonksiyonlar,
 yaşam döngüsü kancaları, sinyal argümanları ve belgelenen `doku2d.toml` anahtarları
 genel API kapsamındadır. `Resource` ve `CanvasModulate` uyumluluk adları 1.x'te
