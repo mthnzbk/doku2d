@@ -1,19 +1,67 @@
+# Yorumlu bir ayarı kullanmak için satır başındaki # işaretini kaldır.
+# Ayar bir yorumlu bölümdeyse bölüm başlığını da etkinleştir.
+
 [game]
-name = __PROJECT_TITLE__
-app_id = "__APP_ID__"
-entry = "main.py"
+name = __PROJECT_TITLE__ # Pencere başlığı ve Android uygulamasında görünen varsayılan ad.
+app_id = "__APP_ID__" # Derleme çıktısını ve varsayılan kayıt alanını adlandıran proje kimliği.
+entry = "main.py" # Oyunu başlatan Python dosyasının proje içindeki yolu.
+
+# Eski proje dosyaları için uyumluluk anahtarları. Karşılık gelen yeni ayar varsa o kullanılır.
+# project_name = "Benim Oyunum" # game.name için eski karşılık.
+# assets_folder = "assets" # assets.directory için eski karşılık.
+# window_width = 960 # window.width için eski karşılık.
+# window_height = 640 # window.height için eski karşılık.
+# fps = 60 # window.fps_limit için eski karşılık.
 
 [window]
-width = 960
-height = 640
-fps_limit = 60
-physics_fps = 60
-icon = "assets/icon.png"
+width = 960 # Oyunun mantıksal çizim alanının genişliği, piksel.
+height = 640 # Oyunun mantıksal çizim alanının yüksekliği, piksel.
+fps_limit = 60 # Saniyedeki en yüksek kare sayısı. 0 sınırı kaldırır.
+physics_fps = 60 # Saniyede çalışan sabit fizik adımı sayısı.
+icon = "assets/icon.png" # Masaüstü pencere simgesi ve Android için kullanılacak PNG.
+# initial_width = 960 # Açılıştaki pencere genişliği. Boş bırakılırsa window.width kullanılır.
+# initial_height = 640 # Açılıştaki pencere yüksekliği. Boş bırakılırsa window.height kullanılır.
+# scale_mode = "fit" # fit oranı korur, integer tam katla büyütür, stretch pencereyi doldurur.
+# vsync = false # Açılırsa ekran yenilemesine eşler ve yazılımsal FPS sınırının yerine geçer.
+# physics_interpolation = false # Fizik adımları arasında çizimde hareketi yumuşatır.
+# suspend_on_focus_loss = true # Odak kaybında oyunu duraklatır. Varsayılan Android'de açık, masaüstünde kapalıdır.
 
 [assets]
-directory = "assets"
+directory = "assets" # res:// yollarının çözüldüğü varlık klasörü.
 
 [build]
-directory = "dist"
-icon = "assets/icon.ico"
-protect_assets = false
+directory = "dist" # Masaüstü ve Android derleme çıktılarının proje içindeki klasörü.
+icon = "assets/icon.ico" # Windows çalıştırılabilir dosyasına gömülen ICO.
+protect_assets = false # Açılırsa varlıklar şifreli .dpk paketine alınır.
+
+# [ui]
+# theme = "assets/theme.toml" # Proje içindeki özel UI tema dosyası. Önce dosyayı oluştur.
+
+# [storage]
+# directory = ".user-data" # Kayıt ve ayar klasörü. Varsayılan konum işletim sisteminin kullanıcı veri alanıdır.
+
+# [preferences]
+# persist = true # Dil, ses ve tuş eşleme tercihlerini sonraki açılış için saklar.
+
+# [debug]
+# enabled = true # Motorun geliştirici panelini ve performans ölçümünü etkinleştirir.
+# key = "F3" # Geliştirici panelinin kısayolu. false yerleşik kısayolu kapatır.
+
+# [localization]
+# locale = "en" # Oyunun ilk açılış dili. Varsayılan en.
+# fallback = "en" # Çeviri eksik olduğunda denenecek yedek dil. Varsayılan en.
+
+# [localization.catalogs]
+# en = "locale/en.json" # İngilizce JSON kataloğunun varlık klasörüne göre yolu.
+# tr = "locale/tr.json" # Türkçe JSON kataloğunun varlık klasörüne göre yolu.
+
+# [android]
+# application_id = "org.ornek.oyun" # Android paket kimliği. Ayarlanmazsa game.app_id üzerinden türetilir.
+# orientation = "landscape" # Ekran yönü. landscape, portrait, sensor veya unspecified kullanılabilir.
+# version_code = 1 # Her yeni Android yayımında artırılan sayısal sürüm kodu.
+# version_name = "0.1.0" # Kullanıcının gördüğü Android sürüm adı.
+# include = [] # Android paketine katılacak ek dosya ve klasörlerin proje içindeki yolları.
+
+# [android.signing]
+# keystore = "../anahtarlar/oyun-upload.p12" # Release AAB için önceden oluşturduğun yükleme anahtarı dosyası.
+# key_alias = "oyun-upload" # Yükleme anahtarının dosya içindeki adı. Parolayı terminalden veya ortam değişkeninden ver.

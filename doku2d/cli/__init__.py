@@ -24,7 +24,6 @@ def create_project(destination):
     for source in TEMPLATE.rglob('*'):
         if not source.is_file() or source.suffix=='.pyc' or '__pycache__' in source.parts:continue
         relative=source.relative_to(TEMPLATE)
-        if relative.name in ('build.py','project_settings.toml'):continue
         target=root/relative;target.parent.mkdir(parents=True,exist_ok=True)
         if source.suffix in ('.py','.toml','.md','.txt') or source.name=='.gitignore':
             text=source.read_text(encoding='utf-8').replace('__PROJECT_TITLE__',json.dumps(name,ensure_ascii=False)).replace('__APP_ID__',app_id)
@@ -33,7 +32,6 @@ def create_project(destination):
     (root/'assets').mkdir(exist_ok=True)
     for filename in ('icon.png', 'icon.ico'):
         shutil.copyfile(ENGINE/'assets'/filename, root/'assets'/filename)
-    (root/'assets'/'.gitkeep').touch()
     return root
 
 

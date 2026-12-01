@@ -1,5 +1,5 @@
 [project]
-name = "__APP_ID__"
-version = "0.1.0"
-requires-python = ">=3.11"
-dependencies = ["doku2d>=1.0.0rc1,<2"]
+name = "__APP_ID__" # Oyunun Python proje adı.
+version = "0.1.0" # Oyunun Python paket sürümü.
+requires-python = ">=3.11" # Oyunun desteklediği Python sürümleri.
+dependencies = ["doku2d>=1.0.0rc1,<2"] # Motor ve oyunun ihtiyaç duyduğu diğer Python paketleri.

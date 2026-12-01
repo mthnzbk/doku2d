@@ -1,5 +1,7 @@
 # __APP_ID__
 
+[TR](READMEtr.md)
+
 Run with the Python environment that has Doku2D installed:
 
 ```sh
