@@ -19,7 +19,7 @@ sudo apt install python3-venv python3-dev build-essential patchelf \
 cd ~/projects/grove
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install "doku2d[build]>=1.0.0rc5,<2"
+python -m pip install "doku2d[build]>=1.0.0rc6,<2"
 doku2d run --frames 3
 doku2d build
 ./dist/grove.dist/grove.bin --frames 3

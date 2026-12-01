@@ -2,7 +2,7 @@
 
 [EN](CHANGELOG.md)
 
-## 1.0.0rc5
+## 1.0.0rc6
 
 - Windows derlemesinde konsol penceresini kapatmak için `build.windows_console` eklendi. Debug çizimi kamera dışındaki şekilleri atlar. Aynı atlası kullanan karo parçalarında animasyon ilerlerken yalnızca değişen karolar güncellenir.
 - Masaüstü uygulaması yeniden derlenirken paket içindeki proje kayıt dizini korunur.

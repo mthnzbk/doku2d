@@ -19,7 +19,7 @@
 Motorun kurulu olduğu Python ortamında derleme eklentisini kur. İkinci komutu `doku2d.toml` dosyasının bulunduğu oyun klasöründe çalıştır.
 
 ```sh
-python -m pip install "doku2d[build]>=1.0.0rc5,<2"
+python -m pip install "doku2d[build]>=1.0.0rc6,<2"
 doku2d build
 ```
 

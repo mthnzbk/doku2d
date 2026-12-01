@@ -6,7 +6,7 @@
 `doku2d.toml` dosyasını aç. Yeni bir proje oluşturmak için PyPI'den başla.
 
 ```sh
-python -m pip install "doku2d>=1.0.0rc5,<2"
+python -m pip install "doku2d>=1.0.0rc6,<2"
 doku2d create oyun
 cd oyun
 doku2d run

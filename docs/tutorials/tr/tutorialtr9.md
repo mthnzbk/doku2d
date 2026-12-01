@@ -7,7 +7,7 @@
 1. Windows PowerShell ve oyunu açtığın Windows sanal ortamını kullan. `doku2d.toml` dosyasının olduğu `grove/` klasörüne gir. Oyunun açıldığını kontrol edip derle.
 
 ```powershell
-python -m pip install "doku2d[build]>=1.0.0rc5,<2"
+python -m pip install "doku2d[build]>=1.0.0rc6,<2"
 doku2d run --frames 3
 doku2d build
 ```

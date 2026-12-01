@@ -7,7 +7,7 @@
 1. Use Windows PowerShell and the same Windows virtual environment as the starter. Enter `grove/`, where `doku2d.toml` is. Confirm the game's opening run.
 
 ```powershell
-python -m pip install "doku2d[build]>=1.0.0rc5,<2"
+python -m pip install "doku2d[build]>=1.0.0rc6,<2"
 doku2d run --frames 3
 doku2d build
 ```

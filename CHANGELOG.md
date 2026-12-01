@@ -2,7 +2,7 @@
 
 [TR](CHANGELOGtr.md)
 
-## 1.0.0rc5
+## 1.0.0rc6
 
 - Added `build.windows_console` for Windows GUI executables. Reduced debug overlay work for off-screen shapes and updated only animated cells when a packed tile atlas advances.
 - Preserved project-local save directories when rebuilding a standalone application.
