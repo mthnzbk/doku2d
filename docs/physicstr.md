@@ -252,7 +252,13 @@ L biçimli bir duvar için Tiled'da girintiyi de izleyen tek bir poligon çiz.
 Motor içbükey poligonu dışbükey fizik şekillerine böler. Konturun çizgileri
 kesişmemeli. Bir karo değiştiğinde yalnızca ait olduğu çarpışma parçası yenilenir.
 
-## ShapeCast
+## Işın ve şekil sorguları
+
+`game.physics.raycast(start, end)` bir doğru üzerindeki ilk teması bulur.
+Işın ve şekil sorgularının sonucu `collider`, `point` ve `normal` alanlarını
+verir. Bir `RayCast` ya da `ShapeCast` nesnesi son sonucu saklar.
+`force_update()` ile aynı karede güncelleyebilirsin. Sonuçları maske veya
+hariç tutulacak gövdelerle sınırlandırabilirsin.
 
 `game.physics.shapecast()` bir daireyi veya kutuyu başlangıç noktasından bitiş
 noktasına doğru süpürür. Örneğin duvarın önünde duran karakterin atılabileceği

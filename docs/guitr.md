@@ -52,8 +52,10 @@ kapatır. Popup'lar kontrol sınırlarının dışında, ekran üzerinde çizili
   TextureButton için normal/hover/pressed/disabled dokuları atanabilir.
 - `LineEdit`, `TextEdit`. Unicode giriş, caret, Shift ile seçim, Ctrl+A,
   Ctrl+C/X/V, Ctrl+Z/Y, oklar ve Home/End desteklenir. `LineEdit`
-  `text_submitted(text)` yayar. `secret`, `max_length`, `editable` seçenekleri
-  vardır. TextEdit çok satırlıdır. İçerik taştığında yatay ve dikey kaydırma
+  `text_submitted(text)` yayar. `placeholder` ile ipucu göster,
+  `secret=True` ile parolayı maskele, `max_length` ile giriş uzunluğunu sınırla.
+  `editable=False` alanı salt okunur yapar. TextEdit çok satırlıdır.
+  İçerik taştığında yatay ve dikey kaydırma
   çubukları otomatik görünür. `h_scrollbar` ve `v_scrollbar` ile erişilir.
   Tekerlek dikey, Shift+tekerlek yatay kaydırır. Sağ tık menüsü
   `context_menu_enabled` ile, küçük emoji listesi `emoji_menu_enabled` ile
@@ -70,6 +72,7 @@ kapatır. Popup'lar kontrol sınırlarının dışında, ekran üzerinde çizili
   bağlanıp hangi içeriğin gösterileceğini veya kaldırılacağını belirler.
 - `OptionButton` açılır seçim listesi, `ColorPickerButton` RGBA kanallarını
   değiştiren açılır renk seçici sağlar. Renkler 8 bit/kanaldır.
+- `InputHint` en son kullanılan girdi cihazına göre tuş veya düğme ipucunu gösterir.
 - `NinePatchRect` dokuyu dokuz parçaya ayırır. `patch_margin` sırası
   sol, üst, sağ, alt. Küçük hedeflerde sınırlar orantılı daraltılır.
   `region_rect` doku içindeki alanı, `draw_center` merkez çizimini belirler.
@@ -169,7 +172,9 @@ accent = [103, 221, 190]
 radius = 10
 ```
 
-TOML içindeki font yolu tema dosyasına göre çözülür. `res://` yolu varlık
+`Theme.load(...)` ile TOML temasını yükle, `theme.variant(...)` ile tema
+üzerinden bir çeşitleme oluştur. TOML içindeki font yolu tema dosyasına göre
+çözülür. `res://` yolu varlık
 klasöründen başlar. Font belirtilmezse motorun Noto Sans fontu kullanılır.
 Ek odak çerçevesi `show_focus=True` ile açılır.
 
@@ -180,6 +185,7 @@ başlayan sistem jestleri için ayrılan alanın içine yerleşir. Özel çizim 
 elle konumlandırılan HUD için `game.safe_area` mantıksal ekran koordinatlarında
 `(x, y, genişlik, yükseklik)` verir. Tüm ekrana yayılacak bir dekoratif denetim
 için `control.use_safe_area = False` kullan.
+Yazılım klavyesi açıldığında kullanılabilir alan değişebilir.
 
 `TouchScreenButton` aynı anda birden fazla parmağı izleyebilir. `action`
 atandığında durum `game.ui.is_action_pressed(action)` ile okunur.

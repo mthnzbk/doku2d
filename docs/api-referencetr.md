@@ -2994,17 +2994,17 @@ Kurucu: `DialogueBox(*, characters_per_second=45, width=720, height=260, name=No
 | `active` | Özellik (salt okunur) | 'active' ayarı. |
 | `arrange(self)` | Metot | Kontrol ve alt yerleşim boyutlarını hesaplar. |
 | `characters_per_second` | Özellik | 'characters_per_second' ayarı. |
-| `choice_selected` | Sinyal | 'choice_selected' olayı gerçekleştiğinde gönderilir. |
+| `choice_selected` | Sinyal | Seçilen DialogueChoice nesnesini gönderir. |
 | `choice_text(self, choice)` | Metot | 'choice_text' işlemi. |
 | `choices` | Özellik (salt okunur) | 'choices' ayarı. |
 | `choose(self, index)` | Metot | 'choose' işlemi. |
 | `close(self)` | Metot | Kaynakları kapatır ve yaşam döngüsünü sonlandırır. |
-| `confirm(self)` | Metot | 'confirm' işlemi. |
+| `confirm(self)` | Metot | Geçerli repliği tamamlar veya konuşmayı ilerletir. |
 | `continue_text` | Özellik | 'continue_text' ayarı. |
 | `display_text` | Özellik (salt okunur) | 'display_text' ayarı. |
-| `event_triggered` | Sinyal | 'event_triggered' olayı gerçekleştiğinde gönderilir. |
+| `event_triggered` | Sinyal | Diyalogdaki olay yönergesinin adını gönderir. |
 | `failed` | Sinyal | 'failed' olayı gerçekleştiğinde gönderilir. |
-| `finished` | Sinyal | Oynatma veya işlem tamamlandığında. |
+| `finished` | Sinyal | Konuşma sona erdiğinde argümansız gönderilir. |
 | `focus_response(self)` | Metot | 'focus_response' işlemi. |
 | `focusable` | Özellik | 'focusable' ayarı. |
 | `history` | Özellik (salt okunur) | 'history' ayarı. |
@@ -3012,17 +3012,17 @@ Kurucu: `DialogueBox(*, characters_per_second=45, width=720, height=260, name=No
 | `input_actions` | Özellik | 'input_actions' ayarı. |
 | `is_choice_enabled(self, choice)` | Metot | 'choice_enabled' · Durumu sorgular. |
 | `line` | Özellik (salt okunur) | 'line' ayarı. |
-| `line_changed` | Sinyal | 'line_changed' olayı gerçekleştiğinde gönderilir. |
+| `line_changed` | Sinyal | Gösterilen replik değişince geçerli DialogueLine nesnesini gönderir. |
 | `on_removed(self)` | Metot | 'removed' · Yaşam döngüsü kancası. |
 | `portrait_side` | Özellik (salt okunur) | 'portrait_side' ayarı. |
 | `position` | Özellik | Nesnenin konumu. |
 | `process_mode` | Özellik | Nesnenin duraklatma ve güncelleme kuralı. |
 | `render(self, target, states)` | Metot | Nesneyi verilen hedefe çizer. |
-| `restore(self, dialogue, checkpoint, *, state=None)` | Metot | 'restore' işlemi. |
+| `restore(self, dialogue, checkpoint, *, state=None)` | Metot | Kayıtlı konuşma ilerlemesini ağaç veya dosya ve verilen oyun durumuyla geri yükler. |
 | `size` | Özellik | Genişlik ve yükseklik. |
 | `skip(self)` | Metot | 'skip' işlemi. |
-| `snapshot(self)` | Metot | 'snapshot' işlemi. |
-| `start(self, dialogue, *, section=None, state=None)` | Metot | İşlemi başlatır. |
+| `snapshot(self)` | Metot | Konuşma ilerlemesini kayıt için JSON uyumlu biçimde döndürür. |
+| `start(self, dialogue, *, section=None, state=None)` | Metot | Ağacı veya dosyayı belirtilen bölümden, verilen oyun durumuyla başlatır. |
 | `subdialogue_loader` | Özellik | 'subdialogue_loader' ayarı. |
 | `submit_input(self, text)` | Metot | 'submit_input' işlemi. |
 | `time_left` | Özellik (salt okunur) | 'time_left' ayarı. |
@@ -3084,7 +3084,7 @@ Kurucu: `DialogueAssetReference(source: str, line: int, path: str) -> None`.
 
 ### DialogueCall
 
-Diyalog akışında oyun koduna yapılan çağrı. [Kaynak](../doku2d/dialogue/tree.py#L65)
+Başka bir diyalog dosyasındaki bölümü çağırır ve dönüş bölümünü taşır. [Kaynak](../doku2d/dialogue/tree.py#L65)
 
 Kurucu: `DialogueCall(path: str, entry: str, return_to: str \| None = None) -> None`.
 
@@ -3206,7 +3206,7 @@ Kurucu: `DialogueTree(sections, portraits, *, start, directory=None, expressions
 
 ### DialogueHistory
 
-Gösterilen konuşma satırlarının geçmişi. [Kaynak](../doku2d/dialogue/widgets.py#L9)
+Onaylanan replikleri ve seçilen yanıtları gösteren GUI listesi. [Kaynak](../doku2d/dialogue/widgets.py#L9)
 
 Kurucu: `DialogueHistory(dialogue)`.
 

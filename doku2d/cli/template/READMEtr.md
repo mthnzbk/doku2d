@@ -14,10 +14,15 @@ saydamlık sürgüsü HUD'ın görünüşünü değiştirir.
 
 `main.py` oyunu başlatır. `doku2d.toml` proje ayarlarını, `assets/` görselleri
 ve haritayı içerir. Pencere simgesi için `assets/icon.png`, Windows uygulama
-simgesi için `assets/icon.ico` kullanılır. Kayıt klasörünü değiştirmek için
-`doku2d.toml` içindeki `[storage]` bölümünü aç.
+simgesi için `assets/icon.ico` kullanılır. Dosyaları değiştirebilir veya
+`[window]` ve `[build]` bölümlerindeki simge yollarını düzenleyebilirsin.
+Oyun ilerlemesi `game.saves`, kullanıcı ayarları `game.settings` ile
+saklanır. Varsayılan kayıt klasörü işletim sisteminin kullanıcı veri alanıdır.
+Kayıtları projede tutmak için `[storage]` bölümünde `directory = ".user-data"`
+ayarla.
 
-Masaüstü derlemesi için `doku2d[build]` eklentisini kurup `doku2d build`
-çalıştır. `dist/<app_id>.dist` klasörünün tamamını paylaş. Android'de
+Masaüstü derlemesi için `doku2d[build]` eklentisini ve uyumlu bir C
+derleyicisini kur. `doku2d build` oyunu Nuitka ile derler ve çıktı yolunu
+yazar. `dist/<app_id>.dist` klasörünün tamamını paylaş. Android'de
 `doku2d build android` test APK'sı, `doku2d build android release` ise
 geliştiricinin yükleme anahtarıyla imzalanan AAB üretir.

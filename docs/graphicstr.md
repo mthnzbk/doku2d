@@ -4,6 +4,9 @@
 
 **Bir resmi nasıl çizerim?** PNG'yi `assets/` içine koy ve `Sprite` oluştur.
 Bu örneği başlangıç projesinin `main.py` dosyasında çalıştırabilirsin.
+Sprite sheet için `hframes`, `vframes` ve `frame` kullanabilir veya bir
+kırpma dikdörtgeni ya da atlas bölgesi seçebilirsin.
+[Animasyon](animationtr.md) · [Atlas aracı](projecttr.md)
 
 ```python
 from doku2d import Game, Sprite
@@ -41,6 +44,14 @@ küçükse o eksende ortalanır. `limit_enable=False` sınırları kapatır.
 `screen_center` son görünüm merkezidir; `position` sarsıntıdan etkilenmez.
 Sarsıntı süre sonunda sıfırlanır; `stop_shake()` erken keser. Sınırlarda sarsıntı
 kırpılarak harita dışına taşması engellenir. Ekran uzayındaki Canvas etkilenmez.
+
+Canvas ekran koordinatlarını kullanabilir veya parallax uygulayabilir.
+Birbirini örten nesneleri aynı Canvas'ta aynı `z_index` değeriyle çiz ve
+`y_sort_offset` ile sıralama noktasını ayaklarına taşı. Motor uyumlu sprite
+çizimlerini gruplayıp kamera dışındaki çizimleri eler. Karşılaştırmak için
+`game.batching` ve `game.culling` ayarlarını kullan. Ekrana giriş ve çıkışı
+`ScreenNotifier` ile izle. Piksel çizimlerini `game.world.pixel_snap = True`
+ile hizala. [Çalışma zamanı ve F3](runtimetr.md#motorun-debug-katmanı)
 
 
 ## Particles

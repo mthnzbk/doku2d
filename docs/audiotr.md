@@ -2,6 +2,9 @@
 
 [EN](audio.md) · [Belge dizini](indextr.md)
 
+Örnekleri WAV veya Ogg Vorbis ile deneyebilirsin. Ses dersinde Python ile
+bir WAV dosyası üretiyoruz. [Ses dersi](tutorials/tr/tutorialtr6.md)
+
 Önce bir kısa efekt çal. Bu sayfadaki örneklerde `game`, varlık klasörü ayarlanmış `Game` örneğidir.
 
 ## Ses çalma

@@ -26,7 +26,7 @@ Internal classes are implementation details.
 
 ### Canvas
 
-Shared drawing settings, independent of object ownership or lifecycle. [Source](../doku2d/core/canvas.py#L6)
+Sets draw order, camera and parallax behavior, lighting and effects. [Source](../doku2d/core/canvas.py#L6)
 
 Constructor: `Canvas(name='World', *, order=0, screen_space=False, parallax=(1, 1), y_sort=False)`.
 
@@ -45,7 +45,7 @@ Constructor: `Canvas(name='World', *, order=0, screen_space=False, parallax=(1, 
 
 ### DebugConsole
 
-DebugConsole engine type. [Source](../doku2d/core/console.py#L5)
+Runs diagnostic commands within the game. [Source](../doku2d/core/console.py#L5)
 
 Constructor: `DebugConsole(debugger)`.
 
@@ -62,7 +62,7 @@ Constructor: `DebugConsole(debugger)`.
 
 ### DebugOverlay
 
-DebugOverlay engine type. [Source](../doku2d/core/debug.py#L14)
+Shows debug views, frame timings and draw counts. [Source](../doku2d/core/debug.py#L14)
 
 Constructor: `DebugOverlay(game, *, enabled=False, key=<Key.F3: 87>)`.
 
@@ -131,7 +131,7 @@ Base type: [Object](#object).
 
 ### Object
 
-Object engine type. [Source](../doku2d/core/entity.py#L8)
+The engine base type for named objects. [Source](../doku2d/core/entity.py#L8)
 
 Constructor: `Object(name=None)`.
 
@@ -259,7 +259,7 @@ Constructor: `Input()`.
 
 ### JoyAxis
 
-JoyAxis engine type. [Source](../doku2d/core/input.py#L18)
+An analog binding with direction, dead zone and optional device. [Source](../doku2d/core/input.py#L18)
 
 Constructor: `JoyAxis(axis: object, direction: int = 1, deadzone: float \| None = None, device: int \| None = None) -> None`.
 
@@ -272,7 +272,7 @@ Constructor: `JoyAxis(axis: object, direction: int = 1, deadzone: float \| None 
 
 ### JoyButton
 
-JoyButton engine type. [Source](../doku2d/core/input.py#L12)
+A controller button binding. [Source](../doku2d/core/input.py#L12)
 
 Constructor: `JoyButton(button: int, device: int \| None = None) -> None`.
 
@@ -283,7 +283,7 @@ Constructor: `JoyButton(button: int, device: int \| None = None) -> None`.
 
 ### MouseButton
 
-MouseButton engine type. [Source](../doku2d/core/input.py#L32)
+A mouse button binding. [Source](../doku2d/core/input.py#L32)
 
 Constructor: `MouseButton(button: int = 0) -> None`.
 
@@ -293,7 +293,7 @@ Constructor: `MouseButton(button: int = 0) -> None`.
 
 ### Localization
 
-Localization engine type. [Source](../doku2d/core/localization.py#L42)
+Manages the game’s language catalogs and translation lookup. [Source](../doku2d/core/localization.py#L42)
 
 Constructor: `Localization(resources, *, locale='en', fallback='en')`.
 
@@ -311,7 +311,7 @@ Constructor: `Localization(resources, *, locale='en', fallback='en')`.
 
 ### LocalizedText
 
-LocalizedText engine type. [Source](../doku2d/core/localization.py#L23)
+A translation key and values resolved dynamically by the GUI. [Source](../doku2d/core/localization.py#L23)
 
 Constructor: `LocalizedText(key: str, default: str \| None = None, values: dict = <factory>) -> None`.
 
@@ -323,7 +323,7 @@ Constructor: `LocalizedText(key: str, default: str \| None = None, values: dict 
 
 ### PreloadRequest
 
-Status of a set of assets requested with Resources.preload_async. [Source](../doku2d/core/resource.py#L20)
+Tracks the status of background asset loading. [Source](../doku2d/core/resource.py#L20)
 
 Constructor: `PreloadRequest(assets)`.
 
@@ -390,7 +390,7 @@ Constructor: `EntityScope(game)`.
 
 ### Signal
 
-Signal engine type. [Source](../doku2d/core/signal.py#L5)
+Connects listeners and calls them when an event is emitted. [Source](../doku2d/core/signal.py#L5)
 
 Constructor: `Signal()`.
 
@@ -404,7 +404,7 @@ Constructor: `Signal()`.
 
 ### Services
 
-A Mapping is a generic container for associating key/value [Source](../doku2d/core/singleton.py#L16)
+Named shared objects that live as long as the game. [Source](../doku2d/core/singleton.py#L16)
 
 Constructor: `Services(game)`.
 
@@ -425,7 +425,7 @@ Base type: `Mapping`.
 
 ### SaveError
 
-SaveError engine type. [Source](../doku2d/core/storage.py#L13)
+Invalid save content. [Source](../doku2d/core/storage.py#L13)
 
 Constructor: `SaveError(of correct type).`.
 
@@ -439,7 +439,7 @@ Base type: `ValueError`.
 
 ### SaveStore
 
-SaveStore engine type. [Source](../doku2d/core/storage.py#L25)
+Reads and atomically writes named JSON save slots. [Source](../doku2d/core/storage.py#L25)
 
 Constructor: `SaveStore(root=None, *, app_id='doku2d-game')`.
 
@@ -454,7 +454,7 @@ Constructor: `SaveStore(root=None, *, app_id='doku2d-game')`.
 
 ### Settings
 
-A MutableMapping is a generic container for associating [Source](../doku2d/core/storage.py#L60)
+A JSON-backed mapping for user settings. [Source](../doku2d/core/storage.py#L60)
 
 Constructor: `Settings(store, defaults=None, *, recover=False)`.
 
@@ -483,7 +483,7 @@ Base type: `MutableMapping`.
 
 ### GameTask
 
-A coroutine resumed by Game.update until it finishes or is cancelled. [Source](../doku2d/core/tasks.py#L19)
+A cancellable coroutine advanced by the game loop. [Source](../doku2d/core/tasks.py#L19)
 
 Constructor: `GameTask(game, coroutine, scope)`.
 
@@ -494,7 +494,7 @@ Constructor: `GameTask(game, coroutine, scope)`.
 
 ### Transition
 
-Transition engine type. [Source](../doku2d/core/transition.py#L11)
+Controls the timing and appearance of a level transition. [Source](../doku2d/core/transition.py#L11)
 
 Constructor: `Transition(build, *, old_scope, preload, prepare, fade_out, fade_in, loading_text)`.
 
@@ -562,7 +562,7 @@ Constructor: `ProjectConfig(file: pathlib._local.Path, title: str, app_id: str, 
 
 ### AtlasRegion
 
-AtlasRegion engine type. [Source](../doku2d/rendering/atlas.py#L11)
+A pixel rectangle within an atlas texture. [Source](../doku2d/rendering/atlas.py#L11)
 
 Constructor: `AtlasRegion(texture: sfml.graphics.Texture, rect: tuple) -> None`.
 
@@ -574,7 +574,7 @@ Constructor: `AtlasRegion(texture: sfml.graphics.Texture, rect: tuple) -> None`.
 
 ### SpriteAtlas
 
-A Mapping is a generic container for associating key/value [Source](../doku2d/rendering/atlas.py#L31)
+Named image regions that share a texture. [Source](../doku2d/rendering/atlas.py#L31)
 
 Constructor: `SpriteAtlas(texture, frames)`.
 
@@ -596,7 +596,7 @@ Base type: `Mapping`.
 
 ### AutoTile
 
-AutoTile engine type. [Source](../doku2d/rendering/autotile.py#L8)
+Chooses a tile using a neighbor mask. [Source](../doku2d/rendering/autotile.py#L8)
 
 Constructor: `AutoTile(name, tiles, *, mode='sides', fallback=None)`.
 
@@ -650,7 +650,7 @@ Inherited members
 
 ### AmbientLight
 
-Canvas-wide multiplicative ambient color; independent of point lights. [Source](../doku2d/rendering/compositing.py#L112)
+Applies an ambient color across a canvas. [Source](../doku2d/rendering/compositing.py#L112)
 
 Constructor: `AmbientLight(name=None, *, color=Color(red=255, green=255, blue=255, alpha=255), enabled=True)`.
 
@@ -670,7 +670,7 @@ Inherited members
 
 ### CanvasGroup
 
-A drawing group, not a scene tree. Members remain flat Game entities. [Source](../doku2d/rendering/compositing.py#L22)
+Composites several drawables on one surface before tinting. [Source](../doku2d/rendering/compositing.py#L22)
 
 Constructor: `CanvasGroup(name=None, *, canvas=None, opacity=1, color=Color(red=255, green=255, blue=255, alpha=255))`.
 
@@ -696,7 +696,7 @@ Inherited members
 
 ### DayNightCycle
 
-Canvas-wide multiplicative ambient color; independent of point lights. [Source](../doku2d/rendering/compositing.py#L134)
+Changes the ambient color with the time of day. [Source](../doku2d/rendering/compositing.py#L134)
 
 Constructor: `DayNightCycle(name=None, *, day_length=180, time=8, colors=None, playing=True)`.
 
@@ -727,7 +727,7 @@ Inherited members
 
 ### DecalLayer
 
-DecalLayer engine type. [Source](../doku2d/rendering/decal.py#L11)
+Stores footprints and other imprints in world coordinates. [Source](../doku2d/rendering/decal.py#L11)
 
 Constructor: `DecalLayer(*, limit=200)`.
 
@@ -746,7 +746,7 @@ Inherited members
 
 ### FogOfWar
 
-Track visible and visited cells, and draw fog over one TileMap. [Source](../doku2d/rendering/fog.py#L26)
+Tracks visible and explored cells and draws the fog. [Source](../doku2d/rendering/fog.py#L26)
 
 Constructor: `FogOfWar(tilemap, observer, *, radius=8, blocked_layers=None, unexplored=(0, 0, 0, 255), explored=(0, 0, 0, 145))`.
 
@@ -768,7 +768,7 @@ Inherited members
 
 ### LayeredNavigation
 
-LayeredNavigation engine type. [Source](../doku2d/rendering/layered_navigation.py#L11)
+Links separate walkable floors that can share coordinates. [Source](../doku2d/rendering/layered_navigation.py#L11)
 
 Constructor: `LayeredNavigation(tilemap)`.
 
@@ -782,7 +782,7 @@ Constructor: `LayeredNavigation(tilemap)`.
 
 ### DirectionalLight
 
-DirectionalLight engine type. [Source](../doku2d/rendering/light.py#L119)
+Light and shadows along a particular direction. [Source](../doku2d/rendering/light.py#L119)
 
 Constructor: `DirectionalLight(name=None, *, direction=(0.6, 1), shadow_length=1200, **options)`.
 
@@ -802,7 +802,7 @@ Inherited members
 
 ### Light
 
-Light engine type. [Source](../doku2d/rendering/light.py#L33)
+Light color, intensity, mask and shadow settings. [Source](../doku2d/rendering/light.py#L33)
 
 Constructor: `Light(name=None, *, position=(0, 0), color='white', energy=1, shadow=False, target=None)`.
 
@@ -826,7 +826,7 @@ Inherited members
 
 ### LightOccluder
 
-LightOccluder engine type. [Source](../doku2d/rendering/light.py#L149)
+A shape that blocks light. [Source](../doku2d/rendering/light.py#L149)
 
 Constructor: `LightOccluder(points=None, *, name=None, position=(0, 0), closed=True, target=None)`.
 
@@ -852,7 +852,7 @@ Inherited members
 
 ### PointLight
 
-PointLight engine type. [Source](../doku2d/rendering/light.py#L79)
+A light radiating from a point. [Source](../doku2d/rendering/light.py#L79)
 
 Constructor: `PointLight(name=None, *, radius=220, **options)`.
 
@@ -873,7 +873,7 @@ Inherited members
 
 ### CircleMask
 
-CircleMask engine type. [Source](../doku2d/rendering/mask.py#L15)
+Clips a draw to a local circle. [Source](../doku2d/rendering/mask.py#L15)
 
 Constructor: `CircleMask(*, center=(0, 0), radius)`.
 
@@ -881,7 +881,7 @@ Base type: [_Mask](#_mask).
 
 ### PolygonMask
 
-PolygonMask engine type. [Source](../doku2d/rendering/mask.py#L27)
+Clips a draw to a local polygon. [Source](../doku2d/rendering/mask.py#L27)
 
 Constructor: `PolygonMask(points)`.
 
@@ -889,7 +889,7 @@ Base type: [_Mask](#_mask).
 
 ### TextureMask
 
-TextureMask engine type. [Source](../doku2d/rendering/mask.py#L41)
+Uses a texture’s alpha as a draw mask. [Source](../doku2d/rendering/mask.py#L41)
 
 Constructor: `TextureMask(path)`.
 
@@ -897,7 +897,7 @@ Base type: [_Mask](#_mask).
 
 ### Marker
 
-A named position/transform anchor; it does not draw anything. [Source](../doku2d/rendering/other.py#L6)
+A reference position and transform. [Source](../doku2d/rendering/other.py#L6)
 
 Constructor: `Marker(name=None)`.
 
@@ -909,7 +909,7 @@ Inherited members
 
 ### Particles
 
-Particles engine type. [Source](../doku2d/rendering/particles.py#L62)
+A CPU particle simulation and its emitter settings. [Source](../doku2d/rendering/particles.py#L62)
 
 Constructor: `Particles(name=None, *, position=(0, 0), amount=64, lifetime=1, one_shot=False, emitting=True, seed=None)`.
 
@@ -964,7 +964,7 @@ Inherited members
 
 ### ReflectionSurface
 
-ReflectionSurface engine type. [Source](../doku2d/rendering/reflection.py#L25)
+Reflects selected world layers across a horizontal line. [Source](../doku2d/rendering/reflection.py#L25)
 
 Constructor: `ReflectionSurface(*, rect, sources, opacity=0.35, wave_strength=0)`.
 
@@ -982,7 +982,7 @@ Inherited members
 
 ### ScreenNotifier
 
-ScreenNotifier engine type. [Source](../doku2d/rendering/screen.py#L9)
+Reports camera visibility and can suspend processing off-screen. [Source](../doku2d/rendering/screen.py#L9)
 
 Constructor: `ScreenNotifier(target=None, *, rect=(-16, -16, 32, 32), margin=0, auto_process=False, canvas=None, name=None)`.
 
@@ -1021,7 +1021,7 @@ Constructor: `ShaderMaterial(fragment, *, vertex=None, texture_uniform='u_textur
 
 ### Sprite
 
-Sprite engine type. [Source](../doku2d/rendering/sprite.py#L8)
+Draws a texture, sheet frame or atlas region. [Source](../doku2d/rendering/sprite.py#L8)
 
 Constructor: `Sprite(texture=None, *, name=None, resources=None)`.
 
@@ -1053,7 +1053,7 @@ Inherited members
 
 ### LayerData
 
-LayerData engine type. [Source](../doku2d/rendering/tiledparser.py#L57)
+A parsed Tiled layer. [Source](../doku2d/rendering/tiledparser.py#L57)
 
 Constructor: `LayerData(name: str = '', kind: str = 'tilelayer', cells: dict = <factory>, objects: tuple = (), image: pathlib._local.Path \| None = None, offset: tuple = (0, 0), parallax: tuple = (1, 1), opacity: float = 1, tint: tuple = (255, 255, 255, 255), visible: bool = True, properties: dict = <factory>, repeat_x: bool = False, repeat_y: bool = False, draw_order: str = 'topdown') -> None`.
 
@@ -1076,7 +1076,7 @@ Constructor: `LayerData(name: str = '', kind: str = 'tilelayer', cells: dict = <
 
 ### MapData
 
-MapData engine type. [Source](../doku2d/rendering/tiledparser.py#L75)
+Parsed Tiled map data. [Source](../doku2d/rendering/tiledparser.py#L75)
 
 Constructor: `MapData(name: str = '', size: tuple = (0, 0), tile_size: tuple = (16, 16), layers: tuple = (), tilesets: tuple = (), properties: dict = <factory>, infinite: bool = False, render_order: str = 'right-down', parallax_origin: tuple = (0, 0), background_color: tuple \| None = None, orientation: str = 'orthogonal') -> None`.
 
@@ -1096,7 +1096,7 @@ Constructor: `MapData(name: str = '', size: tuple = (0, 0), tile_size: tuple = (
 
 ### MapObject
 
-MapObject engine type. [Source](../doku2d/rendering/tiledparser.py#L21)
+Tiled object geometry and custom properties. [Source](../doku2d/rendering/tiledparser.py#L21)
 
 Constructor: `MapObject(id: int = 0, name: str = '', type: str = '', position: tuple = (0, 0), size: tuple = (0, 0), rotation: float = 0, visible: bool = True, shape: str = 'rectangle', points: tuple = (), tile: doku2d.rendering.tiledparser.TileCell \| None = None, properties: dict = <factory>, layer: str = '', text: dict \| None = None) -> None`.
 
@@ -1118,7 +1118,7 @@ Constructor: `MapObject(id: int = 0, name: str = '', type: str = '', position: t
 
 ### TileCell
 
-TileCell engine type. [Source](../doku2d/rendering/tiledparser.py#L12)
+A tile ID, tileset index and flip flags. [Source](../doku2d/rendering/tiledparser.py#L12)
 
 Constructor: `TileCell(tile_id: int = 0, tileset: int = 0, flip_h: bool = False, flip_v: bool = False, transpose: bool = False) -> None`.
 
@@ -1132,7 +1132,7 @@ Constructor: `TileCell(tile_id: int = 0, tileset: int = 0, flip_h: bool = False,
 
 ### TileSetData
 
-TileSetData engine type. [Source](../doku2d/rendering/tiledparser.py#L38)
+A parsed Tiled tileset. [Source](../doku2d/rendering/tiledparser.py#L38)
 
 Constructor: `TileSetData(name: str = '', firstgid: int = 1, tile_size: tuple = (16, 16), image: pathlib._local.Path \| None = None, image_size: tuple = (0, 0), columns: int = 0, tile_count: int = 0, spacing: int = 0, margin: int = 0, offset: tuple = (0, 0), properties: dict = <factory>, tiles: dict = <factory>, transparent_color: tuple \| None = None, wangsets: tuple = (), object_alignment: str = 'unspecified') -> None`.
 
@@ -1294,7 +1294,7 @@ Base type: [Object](#object).
 
 ### TileMapChunk
 
-A local TileMap and optional entities positioned relative to its origin. [Source](../doku2d/rendering/tilemapstream.py#L15)
+A streamed region’s local map and extra entities. [Source](../doku2d/rendering/tilemapstream.py#L15)
 
 Constructor: `TileMapChunk(tilemap: doku2d.rendering.tilemap.TileMap, entities: tuple = ()) -> None`.
 
@@ -1305,7 +1305,7 @@ Constructor: `TileMapChunk(tilemap: doku2d.rendering.tilemap.TileMap, entities: 
 
 ### TileMapStream
 
-Keep only nearby regions of a finite, orthogonal tile world in memory. [Source](../doku2d/rendering/tilemapstream.py#L32)
+Loads nearby TileMap regions and removes distant ones. [Source](../doku2d/rendering/tilemapstream.py#L32)
 
 Constructor: `TileMapStream(loader, *, size, target, tile_size=(16, 16), chunk_size=(32, 32), radius=1, loads_per_step=2, cover_view=False, prepare=None, lookahead=8, position=(0, 0), name=None)`.
 
@@ -1383,7 +1383,7 @@ Inherited members
 
 ### Animation
 
-Animation engine type. [Source](../doku2d/animation/animatedsprite.py#L14)
+Frames, playback rate and looping for a sprite clip. [Source](../doku2d/animation/animatedsprite.py#L14)
 
 Constructor: `Animation(frames: tuple = (0,), fps: float = 8.0, loop: bool = True, markers: collections.abc.Mapping = <factory>) -> None`.
 
@@ -1396,7 +1396,7 @@ Constructor: `Animation(frames: tuple = (0,), fps: float = 8.0, loop: bool = Tru
 
 ### AnimationPlayer
 
-AnimationPlayer engine type. [Source](../doku2d/animation/animationplayer.py#L42)
+Plays named timelines. [Source](../doku2d/animation/animationplayer.py#L42)
 
 Constructor: `AnimationPlayer(name=None, *, autoplay=None)`.
 
@@ -1429,7 +1429,7 @@ Inherited members
 
 ### Timeline
 
-Timeline engine type. [Source](../doku2d/animation/animationplayer.py#L10)
+Schedules keyed property values and calls at explicit times. [Source](../doku2d/animation/animationplayer.py#L10)
 
 Constructor: `Timeline(length=None, *, loop=False)`.
 
@@ -1444,7 +1444,7 @@ Constructor: `Timeline(length=None, *, loop=False)`.
 
 ### MotionAnimation
 
-MotionAnimation engine type. [Source](../doku2d/animation/motion.py#L10)
+Selects a sprite animation from body movement. [Source](../doku2d/animation/motion.py#L10)
 
 Constructor: `MotionAnimation(sprite, body, *, idle='idle', run='run', jump='jump', fall='fall', run_speed=200, flip=True, directions=None)`.
 
@@ -1463,7 +1463,7 @@ Constructor: `MotionAnimation(sprite, body, *, idle='idle', run='run', jump='jum
 
 ### Path2D
 
-Path2D engine type. [Source](../doku2d/animation/path.py#L12)
+A curved world-space route sampled by distance. [Source](../doku2d/animation/path.py#L12)
 
 Constructor: `Path2D(points, *, closed=False, samples=16)`.
 
@@ -1475,7 +1475,7 @@ Constructor: `Path2D(points, *, closed=False, samples=16)`.
 
 ### PathMotion
 
-PathMotion engine type. [Source](../doku2d/animation/path.py#L60)
+Moves an entity along a curved path. [Source](../doku2d/animation/path.py#L60)
 
 Constructor: `PathMotion(target, path, *, speed=100, mode='once', face_motion=False)`.
 
@@ -1494,7 +1494,7 @@ Inherited members
 
 ### PropertyTweener
 
-PropertyTweener engine type. [Source](../doku2d/animation/tween.py#L9)
+Interpolation settings for a property in a Tween. [Source](../doku2d/animation/tween.py#L9)
 
 Constructor: `PropertyTweener(target, path, value, seconds, *, delay=0, ease='linear', from_value=None)`.
 
@@ -1519,7 +1519,7 @@ Constructor: `PropertyTweener(target, path, value, seconds, *, delay=0, ease='li
 
 ### Tween
 
-Tween engine type. [Source](../doku2d/animation/tween.py#L50)
+Changes values over time or schedules a call. [Source](../doku2d/animation/tween.py#L50)
 
 Constructor: `Tween(*, owner=None, auto_remove=True)`.
 
@@ -1559,7 +1559,7 @@ Inherited members
 
 ### AnimatableBody
 
-AnimatableBody engine type. [Source](../doku2d/physics/body.py#L337)
+Transfers scripted motion to other physics bodies. [Source](../doku2d/physics/body.py#L337)
 
 Constructor: `AnimatableBody(name=None, *, position=(0, 0), size=(32, 32), radius=None, shape=None, color=None, mass=1, one_way=False, physics_material=None)`.
 
@@ -1577,7 +1577,7 @@ Inherited members
 
 ### Area
 
-Area engine type. [Source](../doku2d/physics/body.py#L343)
+Detects entry, exit and overlap without blocking movement. [Source](../doku2d/physics/body.py#L343)
 
 Constructor: `Area(name=None, **options)`.
 
@@ -1599,7 +1599,7 @@ Inherited members
 
 ### CharacterBody
 
-Velocity-driven motor; floating by default, grounded for platform games. [Source](../doku2d/physics/body.py#L17)
+Controlled movement, platforms, jumping and NPC navigation. [Source](../doku2d/physics/body.py#L17)
 
 Constructor: `CharacterBody(name=None, *, motion_mode='floating', coyote_time=0, jump_buffer=0, **options)`.
 
@@ -1649,7 +1649,7 @@ Inherited members
 
 ### RigidBody
 
-RigidBody engine type. [Source](../doku2d/physics/body.py#L329)
+A dynamic body moved by forces and impulses. [Source](../doku2d/physics/body.py#L329)
 
 Constructor: `RigidBody(name=None, *, position=(0, 0), size=(32, 32), radius=None, shape=None, color=None, mass=1, one_way=False, physics_material=None)`.
 
@@ -1662,7 +1662,7 @@ Inherited members
 
 ### StaticBody
 
-StaticBody engine type. [Source](../doku2d/physics/body.py#L333)
+A collision body that stays fixed during the physics step. [Source](../doku2d/physics/body.py#L333)
 
 Constructor: `StaticBody(name=None, *, position=(0, 0), size=(32, 32), radius=None, shape=None, color=None, mass=1, one_way=False, physics_material=None)`.
 
@@ -1675,7 +1675,7 @@ Inherited members
 
 ### CollisionObject
 
-CollisionObject engine type. [Source](../doku2d/physics/collision.py#L15)
+Collision layer and mask settings. [Source](../doku2d/physics/collision.py#L15)
 
 Constructor: `CollisionObject(name=None, *, layer=1, mask=1)`.
 
@@ -1692,7 +1692,7 @@ Inherited members
 
 ### RayCast
 
-RayCast engine type. [Source](../doku2d/physics/collision.py#L51)
+An entity that queries the first contact along a line. [Source](../doku2d/physics/collision.py#L51)
 
 Constructor: `RayCast(name=None, *, position=(0, 0), target_position=(0, 50), collision_mask=1, include_areas=False, exclude=())`.
 
@@ -1709,7 +1709,7 @@ Inherited members
 
 ### ShapeCast
 
-Sweep a circle or box each update and keep the first contact. [Source](../doku2d/physics/collision.py#L60)
+An entity that sweeps a circle or box to track the first contact. [Source](../doku2d/physics/collision.py#L60)
 
 Constructor: `ShapeCast(shape=Circle(radius=16), *, name=None, position=(0, 0), target_position=(0, 50), target=None, collision_mask=1, include_areas=False, exclude=())`.
 
@@ -1728,7 +1728,7 @@ Inherited members
 
 ### HingeJoint
 
-Join two bodies at a world point, with optional relative angles in degrees. [Source](../doku2d/physics/joints.py#L36)
+Pivots two bodies at an anchor and optionally limits their angles. [Source](../doku2d/physics/joints.py#L36)
 
 Constructor: `HingeJoint(first, second, *, anchor, limits=None, collide=False)`.
 
@@ -1741,7 +1741,7 @@ Inherited members
 
 ### RopeJoint
 
-Limit the distance between two local anchors. [Source](../doku2d/physics/joints.py#L58)
+Limits the distance between anchors on two bodies. [Source](../doku2d/physics/joints.py#L58)
 
 Constructor: `RopeJoint(first, second, *, max_length, anchors=((0, 0), (0, 0)), collide=False)`.
 
@@ -1754,7 +1754,7 @@ Inherited members
 
 ### SpringJoint
 
-Pull two local anchors toward their rest distance with damping. [Source](../doku2d/physics/joints.py#L73)
+Pulls two anchors toward a rest length with a damped spring. [Source](../doku2d/physics/joints.py#L73)
 
 Constructor: `SpringJoint(first, second, *, rest_length, stiffness=100, damping=12, anchors=((0, 0), (0, 0)), collide=False)`.
 
@@ -1767,7 +1767,7 @@ Inherited members
 
 ### PhysicsMaterial
 
-PhysicsMaterial engine type. [Source](../doku2d/physics/material.py#L7)
+Friction and elasticity for a collision surface. [Source](../doku2d/physics/material.py#L7)
 
 Constructor: `PhysicsMaterial(friction: float = 0.7, elasticity: float = 0.0) -> None`.
 
@@ -1778,7 +1778,7 @@ Constructor: `PhysicsMaterial(friction: float = 0.7, elasticity: float = 0.0) ->
 
 ### PathFollower
 
-PathFollower engine type. [Source](../doku2d/physics/pathfollower.py#L8)
+Moves an NPC along a TileMap route. [Source](../doku2d/physics/pathfollower.py#L8)
 
 Constructor: `PathFollower(body, tilemap, target, *, speed=120, tolerance=1, repath_interval=0.25, diagonal=False, blocked_layers=None, bounds=None, blocked=(), radius=None, avoid_bodies=True)`.
 
@@ -1796,7 +1796,7 @@ Constructor: `PathFollower(body, tilemap, target, *, speed=120, tolerance=1, rep
 
 ### PhysicsBody
 
-PhysicsBody engine type. [Source](../doku2d/physics/physical.py#L12)
+The physics base type for shapes, velocity, masks and contacts. [Source](../doku2d/physics/physical.py#L12)
 
 Constructor: `PhysicsBody(name=None, *, position=(0, 0), size=(32, 32), radius=None, shape=None, color=None, mass=1, one_way=False, physics_material=None)`.
 
@@ -1858,7 +1858,7 @@ Constructor: `Box(size: tuple = (32, 32)) -> None`.
 
 ### Circle
 
-Circle engine type. [Source](../doku2d/physics/shapes.py#L23)
+A circular collision shape. [Source](../doku2d/physics/shapes.py#L23)
 
 Constructor: `Circle(radius: float = 16) -> None`.
 
@@ -1870,7 +1870,7 @@ Constructor: `Circle(radius: float = 16) -> None`.
 
 ### Polygon
 
-Polygon engine type. [Source](../doku2d/physics/shapes.py#L40)
+A convex polygon collision shape. [Source](../doku2d/physics/shapes.py#L40)
 
 Constructor: `Polygon(vertices: tuple = ((-16, -16), (16, -16), (0, 16))) -> None`.
 
@@ -1882,7 +1882,7 @@ Constructor: `Polygon(vertices: tuple = ((-16, -16), (16, -16), (0, 16))) -> Non
 
 ### Segment
 
-Segment engine type. [Source](../doku2d/physics/shapes.py#L60)
+A collision edge with thickness. [Source](../doku2d/physics/shapes.py#L60)
 
 Constructor: `Segment(start: tuple = (-16, 0), end: tuple = (16, 0), radius: float = 0.5) -> None`.
 
@@ -1896,7 +1896,7 @@ Constructor: `Segment(start: tuple = (-16, 0), end: tuple = (16, 0), radius: flo
 
 ### Collision
 
-Collision engine type. [Source](../doku2d/physics/world.py#L9)
+A physics contact or the result of a ray or shape query. [Source](../doku2d/physics/world.py#L9)
 
 Constructor: `Collision(collider: object, normal: sfml.system.Vector2, point: sfml.system.Vector2, fraction: float = 0.0, distance: float = 0.0) -> None`.
 
@@ -1931,7 +1931,7 @@ Constructor: `PhysicsWorld(game)`.
 
 ### AudioListener
 
-AudioListener engine type. [Source](../doku2d/audio/audio.py#L389)
+The listening position for positional audio. [Source](../doku2d/audio/audio.py#L389)
 
 Constructor: `AudioListener(name=None, *, target=None)`.
 
@@ -2017,13 +2017,13 @@ Inherited members
 
 ### SoundCue
 
-Choose a sound variant and pitch multiplier at each play. [Source](../doku2d/audio/cue.py#L8)
+Chooses a sound variant and pitch factor on each play. [Source](../doku2d/audio/cue.py#L8)
 
 Constructor: `SoundCue(variants, *, pitch_range=(1, 1))`.
 
 ### AudioReverbZone
 
-AudioReverbZone engine type. [Source](../doku2d/audio/effects.py#L11)
+Applies bus reverb based on the listener’s position. [Source](../doku2d/audio/effects.py#L11)
 
 Constructor: `AudioReverbZone(*, position=(0, 0), size, bus='SFX', wet=0.35, fade=0.25)`.
 
@@ -2042,7 +2042,7 @@ Inherited members
 
 ### AudioBus
 
-AudioBus engine type. [Source](../doku2d/audio/mixer.py#L17)
+Volume and mute state for a group of sounds. [Source](../doku2d/audio/mixer.py#L17)
 
 Constructor: `AudioBus(mixer, name, volume, muted)`.
 
@@ -2055,7 +2055,7 @@ Constructor: `AudioBus(mixer, name, volume, muted)`.
 
 ### AudioMixer
 
-Master scales every bus. Music and SFX are available by default. [Source](../doku2d/audio/mixer.py#L73)
+Manages the game’s audio buses and combined output levels. [Source](../doku2d/audio/mixer.py#L73)
 
 Constructor: `AudioMixer(game, *, preferences=None, save=None)`.
 
@@ -2073,7 +2073,7 @@ Constructor: `AudioMixer(game, *, preferences=None, save=None)`.
 
 ### Anchor
 
-Create a collection of name/value pairs. [Source](../doku2d/gui/base.py#L8)
+Constants for anchoring a control to the logical screen. [Source](../doku2d/gui/base.py#L8)
 
 Constructor: `Anchor(*values)`.
 
@@ -2140,7 +2140,7 @@ Inherited members
 
 ### BaseButton
 
-BaseButton engine type. [Source](../doku2d/gui/buttons.py#L9)
+Shared press, focus, icon and toggle behavior. [Source](../doku2d/gui/buttons.py#L9)
 
 Constructor: `BaseButton(name=None, *, text='', fit_text=False)`.
 
@@ -2170,7 +2170,7 @@ Inherited members
 
 ### Button
 
-Button engine type. [Source](../doku2d/gui/buttons.py#L146)
+A standard button with text and an optional icon. [Source](../doku2d/gui/buttons.py#L146)
 
 Constructor: `Button(name=None, *, text='', fit_text=False)`.
 
@@ -2184,7 +2184,7 @@ Inherited members
 
 ### CheckBox
 
-CheckBox engine type. [Source](../doku2d/gui/buttons.py#L150)
+A checked or unchecked option. [Source](../doku2d/gui/buttons.py#L150)
 
 Constructor: `CheckBox(name=None, *, text='', fit_text=False)`.
 
@@ -2203,7 +2203,7 @@ Inherited members
 
 ### CheckButton
 
-CheckButton engine type. [Source](../doku2d/gui/buttons.py#L182)
+An on/off switch. [Source](../doku2d/gui/buttons.py#L182)
 
 Constructor: `CheckButton(name=None, *, text='', fit_text=False)`.
 
@@ -2222,7 +2222,7 @@ Inherited members
 
 ### TextureButton
 
-TextureButton engine type. [Source](../doku2d/gui/buttons.py#L193)
+A button with separate textures for its states. [Source](../doku2d/gui/buttons.py#L193)
 
 Constructor: `TextureButton(name=None)`.
 
@@ -2244,7 +2244,7 @@ Inherited members
 
 ### ColorPickerButton
 
-ColorPickerButton engine type. [Source](../doku2d/gui/choices.py#L441)
+Opens a color picker. [Source](../doku2d/gui/choices.py#L441)
 
 Constructor: `ColorPickerButton(name=None)`.
 
@@ -2268,7 +2268,7 @@ Inherited members
 
 ### Item
 
-Item engine type. [Source](../doku2d/gui/choices.py#L10)
+An entry displayed in a list or dropdown. [Source](../doku2d/gui/choices.py#L10)
 
 Constructor: `Item(text: str \| doku2d.core.localization.LocalizedText = '', icon: object = None, selectable: bool = True, disabled: bool = False) -> None`.
 
@@ -2281,7 +2281,7 @@ Constructor: `Item(text: str \| doku2d.core.localization.LocalizedText = '', ico
 
 ### ItemList
 
-ItemList engine type. [Source](../doku2d/gui/choices.py#L41)
+A list with single or multiple selection. [Source](../doku2d/gui/choices.py#L41)
 
 Constructor: `ItemList(name=None)`.
 
@@ -2315,7 +2315,7 @@ Inherited members
 
 ### OptionButton
 
-OptionButton engine type. [Source](../doku2d/gui/choices.py#L310)
+A dropdown for choosing an item. [Source](../doku2d/gui/choices.py#L310)
 
 Constructor: `OptionButton(name=None)`.
 
@@ -2340,7 +2340,7 @@ Inherited members
 
 ### TabBar
 
-TabBar engine type. [Source](../doku2d/gui/choices.py#L191)
+Tab selection and signals for tab interactions. [Source](../doku2d/gui/choices.py#L191)
 
 Constructor: `TabBar(name=None)`.
 
@@ -2371,7 +2371,7 @@ Inherited members
 
 ### DragData
 
-DragData engine type. [Source](../doku2d/gui/dragdrop.py#L11)
+Data carried from drag source to drop target. [Source](../doku2d/gui/dragdrop.py#L11)
 
 Constructor: `DragData(data: object, preview: str \| sfml.graphics.Texture \| doku2d.rendering.atlas.AtlasRegion \| None = None) -> None`.
 
@@ -2382,7 +2382,7 @@ Constructor: `DragData(data: object, preview: str \| sfml.graphics.Texture \| do
 
 ### CharacterEffect
 
-CharacterEffect engine type. [Source](../doku2d/gui/effects.py#L8)
+The editable appearance of one character in a RichLabel effect. [Source](../doku2d/gui/effects.py#L8)
 
 Constructor: `CharacterEffect(index: int, elapsed: float, color: tuple, offset: sfml.system.Vector2 = <factory>, scale: float = 1.0, visible: bool = True) -> None`.
 
@@ -2397,7 +2397,7 @@ Constructor: `CharacterEffect(index: int, elapsed: float, color: tuple, offset: 
 
 ### NinePatchRect
 
-NinePatchRect engine type. [Source](../doku2d/gui/graphics.py#L11)
+Resizes a nine-slice texture while preserving its corners. [Source](../doku2d/gui/graphics.py#L11)
 
 Constructor: `NinePatchRect(name=None)`.
 
@@ -2421,7 +2421,7 @@ Inherited members
 
 ### Panel
 
-Panel engine type. [Source](../doku2d/gui/graphics.py#L6)
+Draws a themed surface and border. [Source](../doku2d/gui/graphics.py#L6)
 
 Constructor: `Panel(name=None)`.
 
@@ -2438,7 +2438,7 @@ Inherited members
 
 ### InputHint
 
-InputHint engine type. [Source](../doku2d/gui/inputhint.py#L6)
+Shows a key or button hint for the most recently used device. [Source](../doku2d/gui/inputhint.py#L6)
 
 Constructor: `InputHint(action, *, caption='', icons=None, name=None)`.
 
@@ -2462,7 +2462,7 @@ Inherited members
 
 ### Center
 
-A layout references controls; all members remain independent Game objects. [Source](../doku2d/gui/layout.py#L172)
+Centers controls. [Source](../doku2d/gui/layout.py#L172)
 
 Constructor: `Center(name=None)`.
 
@@ -2480,7 +2480,7 @@ Inherited members
 
 ### Grid
 
-A layout references controls; all members remain independent Game objects. [Source](../doku2d/gui/layout.py#L144)
+Arranges controls into columns. [Source](../doku2d/gui/layout.py#L144)
 
 Constructor: `Grid(name=None)`.
 
@@ -2499,7 +2499,7 @@ Inherited members
 
 ### HBox
 
-A layout references controls; all members remain independent Game objects. [Source](../doku2d/gui/layout.py#L134)
+Arranges controls in a row. [Source](../doku2d/gui/layout.py#L134)
 
 Constructor: `HBox(name=None)`.
 
@@ -2514,7 +2514,7 @@ Inherited members
 
 ### Layout
 
-A layout references controls; all members remain independent Game objects. [Source](../doku2d/gui/layout.py#L5)
+Shared base for control layouts. [Source](../doku2d/gui/layout.py#L5)
 
 Constructor: `Layout(name=None)`.
 
@@ -2541,7 +2541,7 @@ Inherited members
 
 ### VBox
 
-A layout references controls; all members remain independent Game objects. [Source](../doku2d/gui/layout.py#L138)
+Arranges controls in a column. [Source](../doku2d/gui/layout.py#L138)
 
 Constructor: `VBox(name=None)`.
 
@@ -2560,7 +2560,7 @@ Inherited members
 
 ### Range
 
-Shared finite, clamped and optionally stepped numeric value. [Source](../doku2d/gui/range.py#L6)
+Shared control for a numeric value with lower and upper bounds. [Source](../doku2d/gui/range.py#L6)
 
 Constructor: `Range(name=None, *, min_value=0.0, max_value=100.0, value=1.0, step=0.01, rounded=False)`.
 
@@ -2584,7 +2584,7 @@ Inherited members
 
 ### ProgressBar
 
-Shared finite, clamped and optionally stepped numeric value. [Source](../doku2d/gui/ranges.py#L7)
+Draws progress as a filled bar. [Source](../doku2d/gui/ranges.py#L7)
 
 Constructor: `ProgressBar(name=None, **options)`.
 
@@ -2606,7 +2606,7 @@ Inherited members
 
 ### ScrollBar
 
-Shared finite, clamped and optionally stepped numeric value. [Source](../doku2d/gui/ranges.py#L182)
+Tracks scroll position and visible page size. [Source](../doku2d/gui/ranges.py#L182)
 
 Constructor: `ScrollBar(name=None, **options)`.
 
@@ -2630,7 +2630,7 @@ Inherited members
 
 ### Slider
 
-Shared finite, clamped and optionally stepped numeric value. [Source](../doku2d/gui/ranges.py#L87)
+Selects a numeric value by dragging. [Source](../doku2d/gui/ranges.py#L87)
 
 Constructor: `Slider(name=None, **options)`.
 
@@ -2658,7 +2658,7 @@ Inherited members
 
 ### SpinBox
 
-Shared finite, clamped and optionally stepped numeric value. [Source](../doku2d/gui/ranges.py#L245)
+An editable numeric field with step buttons. [Source](../doku2d/gui/ranges.py#L245)
 
 Constructor: `SpinBox(name=None, **options)`.
 
@@ -2681,7 +2681,7 @@ Inherited members
 
 ### TextureProgressBar
 
-Shared finite, clamped and optionally stepped numeric value. [Source](../doku2d/gui/ranges.py#L48)
+Draws progress using a textured fill. [Source](../doku2d/gui/ranges.py#L48)
 
 Constructor: `TextureProgressBar(name=None, **options)`.
 
@@ -2705,7 +2705,7 @@ Inherited members
 
 ### UI
 
-Per-game focus, capture, event routing and drawing clips. [Source](../doku2d/gui/runtime.py#L20)
+Lays out controls and routes focus, pointer and popup events. [Source](../doku2d/gui/runtime.py#L20)
 
 Constructor: `UI(game)`.
 
@@ -2732,7 +2732,7 @@ Constructor: `UI(game)`.
 
 ### Label
 
-Label engine type. [Source](../doku2d/gui/text.py#L12)
+Draws plain text. [Source](../doku2d/gui/text.py#L12)
 
 Constructor: `Label(name=None, *, text='', fit_text=False)`.
 
@@ -2757,7 +2757,7 @@ Inherited members
 
 ### LineEdit
 
-LineEdit engine type. [Source](../doku2d/gui/text.py#L698)
+Editable single-line text with an optional password mask. [Source](../doku2d/gui/text.py#L698)
 
 Constructor: `LineEdit(name=None, *, text='', multiline=False)`.
 
@@ -2771,7 +2771,7 @@ Inherited members
 
 ### RichLabel
 
-RichLabel engine type. [Source](../doku2d/gui/text.py#L73)
+Draws formatted text, links and per-character effects. [Source](../doku2d/gui/text.py#L73)
 
 Constructor: `RichLabel(name=None, *, text='')`.
 
@@ -2799,7 +2799,7 @@ Inherited members
 
 ### TextEdit
 
-TextEdit engine type. [Source](../doku2d/gui/text.py#L702)
+Multiline text with selection, scrolling and line numbers. [Source](../doku2d/gui/text.py#L702)
 
 Constructor: `TextEdit(name=None, *, text='')`.
 
@@ -2830,7 +2830,7 @@ Inherited members
 
 ### Theme
 
-Theme engine type. [Source](../doku2d/gui/theme.py#L14)
+Control colors, font, corners and spacing. [Source](../doku2d/gui/theme.py#L14)
 
 Constructor: `Theme(font: object = None, font_size: int = 16, background: tuple = (19, 25, 37), surface: tuple = (29, 38, 53), hover: tuple = (40, 54, 72), active: tuple = (48, 103, 110), accent: tuple = (100, 224, 199), text: tuple = (231, 239, 247), muted: tuple = (145, 163, 184), border: tuple = (51, 65, 84), disabled: tuple = (62, 71, 84), selection: tuple = (43, 99, 119), padding: int = 12, radius: int = 8, *, resources: object = None) -> None`.
 
@@ -2857,7 +2857,7 @@ Constructor: `Theme(font: object = None, font_size: int = 16, background: tuple 
 
 ### Tree
 
-Tree engine type. [Source](../doku2d/gui/tree.py#L30)
+A hierarchical list with expansion and selection. [Source](../doku2d/gui/tree.py#L30)
 
 Constructor: `Tree(name=None, *, row_height=30)`.
 
@@ -2889,7 +2889,7 @@ Inherited members
 
 ### TreeItem
 
-TreeItem engine type. [Source](../doku2d/gui/tree.py#L13)
+A tree row’s contents and children. [Source](../doku2d/gui/tree.py#L13)
 
 Constructor: `TreeItem(text: object, data: object = None, expanded: bool = True) -> None`.
 
@@ -2903,7 +2903,7 @@ Constructor: `TreeItem(text: object, data: object = None, expanded: bool = True)
 
 ### TouchScreenButton
 
-TouchScreenButton engine type. [Source](../doku2d/gui/utils.py#L9)
+Binds touch presses to an action. [Source](../doku2d/gui/utils.py#L9)
 
 Constructor: `TouchScreenButton(name=None)`.
 
@@ -2933,7 +2933,7 @@ Inherited members
 
 ### VirtualJoystick
 
-VirtualJoystick engine type. [Source](../doku2d/gui/utils.py#L133)
+Provides a touch direction vector and movement signals. [Source](../doku2d/gui/utils.py#L133)
 
 Constructor: `VirtualJoystick(name=None)`.
 
@@ -2969,7 +2969,7 @@ Inherited members
 
 ### DialogueWarning
 
-DialogueWarning engine type. [Source](../doku2d/dialogue/analysis.py#L6)
+A potential flow or reference problem found during analysis. [Source](../doku2d/dialogue/analysis.py#L6)
 
 Constructor: `DialogueWarning(source: str, line: int, section: str, message: str, state: dict \| None = None) -> None`.
 
@@ -2983,7 +2983,7 @@ Constructor: `DialogueWarning(source: str, line: int, section: str, message: str
 
 ### DialogueBox
 
-DialogueBox engine type. [Source](../doku2d/dialogue/box.py#L27)
+Reveals lines, displays choices and follows the dialogue tree. [Source](../doku2d/dialogue/box.py#L27)
 
 Constructor: `DialogueBox(*, characters_per_second=45, width=720, height=260, name=None)`.
 
@@ -2994,17 +2994,17 @@ Base type: [Control](#control).
 | `active` | Property (read-only) | The current active value. |
 | `arrange(self)` | Method | Arrange. |
 | `characters_per_second` | Property | The current characters per second value. |
-| `choice_selected` | Signal | Emitted on the choice selected event. |
+| `choice_selected` | Signal | Emits the chosen DialogueChoice. |
 | `choice_text(self, choice)` | Method | Resolve a choice caption in the active language and dialogue state. |
 | `choices` | Property (read-only) | The current choices value. |
 | `choose(self, index)` | Method | Choose. |
 | `close(self)` | Method | Close. |
-| `confirm(self)` | Method | Finish typing, advance one line, or confirm the selected choice. |
+| `confirm(self)` | Method | Reveals the current line or advances the conversation. |
 | `continue_text` | Property | The current continue text value. |
 | `display_text` | Property (read-only) | Current line after resolving its translation and state values. |
-| `event_triggered` | Signal | Emitted on the event triggered event. |
+| `event_triggered` | Signal | Emits the event name from a dialogue event directive. |
 | `failed` | Signal | Emitted on the failed event. |
-| `finished` | Signal | Emitted on the finished event. |
+| `finished` | Signal | Emitted without arguments when the conversation ends. |
 | `focus_response(self)` | Method | Restore focus after closing a secondary dialogue panel. |
 | `focusable` | Property | The current focusable value. |
 | `history` | Property (read-only) | The current history value. |
@@ -3012,17 +3012,17 @@ Base type: [Control](#control).
 | `input_actions` | Property | The current input actions value. |
 | `is_choice_enabled(self, choice)` | Method | Is choice enabled. |
 | `line` | Property (read-only) | The current line value. |
-| `line_changed` | Signal | Emitted on the line changed event. |
+| `line_changed` | Signal | Emits the current DialogueLine when the displayed line changes. |
 | `on_removed(self)` | Method | On removed. |
 | `portrait_side` | Property (read-only) | The current portrait side value. |
 | `position` | Property | The current position value. |
 | `process_mode` | Property | The current process mode value. |
 | `render(self, target, states)` | Method | Render. |
-| `restore(self, dialogue, checkpoint, *, state=None)` | Method | Restore a checkpoint against its dialogue tree without replaying past events. |
+| `restore(self, dialogue, checkpoint, *, state=None)` | Method | Restores conversation progress against a tree or file and the supplied game state. |
 | `size` | Property | The current size value. |
 | `skip(self)` | Method | Skip. |
-| `snapshot(self)` | Method | Return a JSON-compatible checkpoint of the current conversation, or None. |
-| `start(self, dialogue, *, section=None, state=None)` | Method | Show a DialogueTree or load a .dialogue file from the game's resources. |
+| `snapshot(self)` | Method | Returns JSON-compatible conversation progress for saving. |
+| `start(self, dialogue, *, section=None, state=None)` | Method | Starts a tree or file at the selected section, using the supplied game state. |
 | `subdialogue_loader` | Property | The current subdialogue loader value. |
 | `submit_input(self, text)` | Method | Validate and store a response in the current dialogue state. |
 | `time_left` | Property (read-only) | The current time left value. |
@@ -3040,7 +3040,7 @@ Inherited members
 
 ### DialogueHistoryEntry
 
-DialogueHistoryEntry engine type. [Source](../doku2d/dialogue/box.py#L20)
+One confirmed line or selected response in the conversation history. [Source](../doku2d/dialogue/box.py#L20)
 
 Constructor: `DialogueHistoryEntry(speaker: str, text: str, kind: str = 'line') -> None`.
 
@@ -3052,7 +3052,7 @@ Constructor: `DialogueHistoryEntry(speaker: str, text: str, kind: str = 'line') 
 
 ### DialogueGraph
 
-DialogueGraph engine type. [Source](../doku2d/dialogue/graph.py#L12)
+Displays dialogue sections and the transitions between them. [Source](../doku2d/dialogue/graph.py#L12)
 
 Constructor: `DialogueGraph()`.
 
@@ -3072,7 +3072,7 @@ Inherited members
 
 ### DialogueAssetReference
 
-DialogueAssetReference engine type. [Source](../doku2d/dialogue/tree.py#L23)
+An asset path used by a dialogue, with its source line. [Source](../doku2d/dialogue/tree.py#L23)
 
 Constructor: `DialogueAssetReference(source: str, line: int, path: str) -> None`.
 
@@ -3084,7 +3084,7 @@ Constructor: `DialogueAssetReference(source: str, line: int, path: str) -> None`
 
 ### DialogueCall
 
-DialogueCall engine type. [Source](../doku2d/dialogue/tree.py#L65)
+Calls a section in another dialogue file and records where to return. [Source](../doku2d/dialogue/tree.py#L65)
 
 Constructor: `DialogueCall(path: str, entry: str, return_to: str \| None = None) -> None`.
 
@@ -3096,7 +3096,7 @@ Constructor: `DialogueCall(path: str, entry: str, return_to: str \| None = None)
 
 ### DialogueChoice
 
-DialogueChoice engine type. [Source](../doku2d/dialogue/tree.py#L47)
+A player response with a target and optional availability rules. [Source](../doku2d/dialogue/tree.py#L47)
 
 Constructor: `DialogueChoice(text: str, target: str \| None, condition: tuple \| None = None, translation_key: str \| None = None, locked_reason: str \| None = None, source_line: int = 0) -> None`.
 
@@ -3112,7 +3112,7 @@ Constructor: `DialogueChoice(text: str, target: str \| None, condition: tuple \|
 
 ### DialogueFormatError
 
-A dialogue file has a syntax error or an unresolved branch. [Source](../doku2d/dialogue/tree.py#L19)
+Invalid dialogue syntax or an unresolved branch target. [Source](../doku2d/dialogue/tree.py#L19)
 
 Constructor: `DialogueFormatError(…)`.
 
@@ -3126,7 +3126,7 @@ Base type: `ValueError`.
 
 ### DialogueInput
 
-DialogueInput engine type. [Source](../doku2d/dialogue/tree.py#L72)
+A request for a text or numeric value from the player. [Source](../doku2d/dialogue/tree.py#L72)
 
 Constructor: `DialogueInput(key: str, kind: str, prompt: str, minimum: float \| None = None, maximum: float \| None = None) -> None`.
 
@@ -3141,7 +3141,7 @@ Constructor: `DialogueInput(key: str, kind: str, prompt: str, minimum: float \| 
 
 ### DialogueLine
 
-DialogueLine engine type. [Source](../doku2d/dialogue/tree.py#L37)
+The speaker, text and presentation settings for one line. [Source](../doku2d/dialogue/tree.py#L37)
 
 Constructor: `DialogueLine(speaker: str, text: str, expression: str \| None = None, pause: float = 0.0, voice: str \| None = None, translation_key: str \| None = None) -> None`.
 
@@ -3156,7 +3156,7 @@ Constructor: `DialogueLine(speaker: str, text: str, expression: str \| None = No
 
 ### DialogueSection
 
-DialogueSection engine type. [Source](../doku2d/dialogue/tree.py#L99)
+Dialogue steps grouped under a named section. [Source](../doku2d/dialogue/tree.py#L99)
 
 Constructor: `DialogueSection(lines: tuple[doku2d.dialogue.tree.DialogueLine, ...], choices: tuple[doku2d.dialogue.tree.DialogueChoice, ...] = (), next_section: str \| None = None, branches: tuple[doku2d.dialogue.tree.DialogueChoice, ...] = (), events: tuple[tuple[int, str], ...] = (), timeout: tuple[float, str \| None] \| None = None, call: doku2d.dialogue.tree.DialogueCall \| None = None, input: doku2d.dialogue.tree.DialogueInput \| None = None, source_line: int = 0) -> None`.
 
@@ -3174,7 +3174,7 @@ Constructor: `DialogueSection(lines: tuple[doku2d.dialogue.tree.DialogueLine, ..
 
 ### DialogueTranslationReference
 
-DialogueTranslationReference engine type. [Source](../doku2d/dialogue/tree.py#L30)
+A dialogue key to resolve through a translation catalog. [Source](../doku2d/dialogue/tree.py#L30)
 
 Constructor: `DialogueTranslationReference(source: str, line: int, key: str) -> None`.
 
@@ -3186,7 +3186,7 @@ Constructor: `DialogueTranslationReference(source: str, line: int, key: str) -> 
 
 ### DialogueTree
 
-DialogueTree engine type. [Source](../doku2d/dialogue/tree.py#L112)
+Parsed dialogue sections and the links between them. [Source](../doku2d/dialogue/tree.py#L112)
 
 Constructor: `DialogueTree(sections, portraits, *, start, directory=None, expressions=None, asset_references=(), translation_references=(), source='<dialogue>')`.
 
@@ -3206,7 +3206,7 @@ Constructor: `DialogueTree(sections, portraits, *, start, directory=None, expres
 
 ### DialogueHistory
 
-DialogueHistory engine type. [Source](../doku2d/dialogue/widgets.py#L9)
+A GUI list of confirmed lines and selected responses. [Source](../doku2d/dialogue/widgets.py#L9)
 
 Constructor: `DialogueHistory(dialogue)`.
 
@@ -3231,7 +3231,7 @@ Inherited members
 
 ### SpeechBubble
 
-A brief localized line anchored to a world entity. [Source](../doku2d/dialogue/widgets.py#L50)
+Shows a short, localizable line near an entity in the world. [Source](../doku2d/dialogue/widgets.py#L50)
 
 Constructor: `SpeechBubble(target, text='', *, offset=(0, -24), duration=2.5, characters_per_second=40)`.
 
@@ -3262,7 +3262,7 @@ Inherited members
 
 ### Color
 
-Color engine type.
+An SFML RGBA color.
 
 Constructor: `Color(…)`.
 
@@ -3278,7 +3278,7 @@ Constants and defaults: `BLACK`, `BLUE`, `CYAN`, `GREEN`, `MAGENTA`, `RED`, `TRA
 
 ### Vector2
 
-Vector2 engine type.
+An SFML two-component vector.
 
 Constructor: `Vector2(x=0, y=0)`.
 
@@ -3290,7 +3290,7 @@ Constructor: `Vector2(x=0, y=0)`.
 
 ### Key
 
-Key engine type.
+SFML keyboard constants and direct key queries.
 
 Constructor: `Key()`.
 
@@ -3309,7 +3309,7 @@ Constants and defaults: `A`, `ADD`, `B`, `BACK_SLASH`, `BACK_SPACE`, `C`, `COMMA
 
 ### _Callback
 
-_Callback engine type. [Source](../doku2d/animation/tween.py#L34)
+Runs a callback as a tween step. [Source](../doku2d/animation/tween.py#L34)
 
 Constructor: `_Callback(callback, args, kwargs, delay)`.
 
@@ -3325,7 +3325,7 @@ Constructor: `_Callback(callback, args, kwargs, delay)`.
 
 ### _Interval
 
-_Interval engine type. [Source](../doku2d/animation/tween.py#L44)
+Adds a wait to a tween sequence. [Source](../doku2d/animation/tween.py#L44)
 
 Constructor: `_Interval(value)`.
 
@@ -3337,7 +3337,7 @@ Constructor: `_Interval(value)`.
 
 ### Binding
 
-Binding engine type. [Source](../doku2d/animation/values.py#L56)
+Reads and writes a property on an animation target. [Source](../doku2d/animation/values.py#L56)
 
 Constructor: `Binding(target, path)`.
 
@@ -3351,7 +3351,7 @@ Constructor: `Binding(target, path)`.
 
 ### _Ducking
 
-_Ducking engine type. [Source](../doku2d/audio/mixer.py#L9)
+Lowers one audio bus while another is active. [Source](../doku2d/audio/mixer.py#L9)
 
 Constructor: `_Ducking(amount: float, attack: float, release: float, level: float = 0.0) -> None`.
 
@@ -3364,7 +3364,7 @@ Constructor: `_Ducking(amount: float, attack: float, release: float, level: floa
 
 ### AssetPack
 
-AssetPack engine type. [Source](../doku2d/core/asset_pack.py#L18)
+Reads packaged game assets. [Source](../doku2d/core/asset_pack.py#L18)
 
 Constructor: `AssetPack(root)`.
 
@@ -3375,7 +3375,7 @@ Constructor: `AssetPack(root)`.
 
 ### _Gestures
 
-_Gestures engine type. [Source](../doku2d/core/gestures.py#L9)
+Tracks actions and values from touch gestures. [Source](../doku2d/core/gestures.py#L9)
 
 Constructor: `_Gestures(owner)`.
 
@@ -3394,7 +3394,7 @@ Constructor: `_Gestures(owner)`.
 
 ### _Vibration
 
-Structure base class [Source](../doku2d/core/haptics.py#L24)
+Carries vibration parameters for the native device. [Source](../doku2d/core/haptics.py#L24)
 
 Constructor: `_Vibration(…)`.
 
@@ -3404,7 +3404,7 @@ Constants and defaults: `high`, `low`.
 
 ### _BindingCapture
 
-_BindingCapture engine type. [Source](../doku2d/core/input.py#L37)
+Holds a pending input binding capture. [Source](../doku2d/core/input.py#L37)
 
 Constructor: `_BindingCapture(action: str, callback: object, append: bool, axis_threshold: float, cancel_key: int \| None) -> None`.
 
@@ -3418,7 +3418,7 @@ Constructor: `_BindingCapture(action: str, callback: object, append: bool, axis_
 
 ### _Wait
 
-_Wait engine type. [Source](../doku2d/core/tasks.py#L7)
+Suspends a coroutine until a game-time delay or signal. [Source](../doku2d/core/tasks.py#L7)
 
 Constructor: `_Wait(*, seconds=0, signal=None, unscaled=False)`.
 
@@ -3431,7 +3431,7 @@ Constructor: `_Wait(*, seconds=0, signal=None, unscaled=False)`.
 
 ### DialoguePreview
 
-DialoguePreview engine type. [Source](../doku2d/dialogue/preview.py#L26)
+Opens a dialogue playthrough and branch graph for inspection. [Source](../doku2d/dialogue/preview.py#L26)
 
 Constructor: `DialoguePreview(path=None, *, values=None)`.
 
@@ -3477,7 +3477,7 @@ Inherited members
 
 ### _FlagList
 
-_FlagList engine type. [Source](../doku2d/dialogue/preview.py#L17)
+Stores an ordered collection of flags. [Source](../doku2d/dialogue/preview.py#L17)
 
 Constructor: `_FlagList(name=None)`.
 
@@ -3491,7 +3491,7 @@ Inherited members
 
 ### AndroidKeyboard
 
-AndroidKeyboard engine type. [Source](../doku2d/gui/android_keyboard.py#L12)
+Bridges text input to the Android software keyboard. [Source](../doku2d/gui/android_keyboard.py#L12)
 
 Constructor: `AndroidKeyboard(native)`.
 
@@ -3507,7 +3507,7 @@ Constructor: `AndroidKeyboard(native)`.
 
 ### _Drag
 
-_Drag engine type. [Source](../doku2d/gui/dragdrop.py#L17)
+Holds the state of an active drag. [Source](../doku2d/gui/dragdrop.py#L17)
 
 Constructor: `_Drag(source: object, pointer: int, position: tuple, payload: doku2d.gui.dragdrop.DragData, target: object = None) -> None`.
 
@@ -3521,7 +3521,7 @@ Constructor: `_Drag(source: object, pointer: int, position: tuple, payload: doku
 
 ### _DragDrop
 
-_DragDrop engine type. [Source](../doku2d/gui/dragdrop.py#L26)
+Tracks the potential drop target and processes the drop. [Source](../doku2d/gui/dragdrop.py#L26)
 
 Constructor: `_DragDrop(ui)`.
 
@@ -3560,7 +3560,7 @@ Inherited members
 
 ### _LogicalPointerEvent
 
-_LogicalPointerEvent engine type. [Source](../doku2d/gui/runtime.py#L11)
+A pointer event in logical screen coordinates. [Source](../doku2d/gui/runtime.py#L11)
 
 Constructor: `_LogicalPointerEvent(event, position)`.
 
@@ -3570,7 +3570,7 @@ Constructor: `_LogicalPointerEvent(event, position)`.
 
 ### _Editor
 
-_Editor engine type. [Source](../doku2d/gui/text.py#L260)
+Shared editing behavior for text fields. [Source](../doku2d/gui/text.py#L260)
 
 Constructor: `_Editor(name=None, *, text='', multiline=False)`.
 
@@ -3605,7 +3605,7 @@ Inherited members
 
 ### _Cast
 
-_Cast engine type. [Source](../doku2d/physics/collision.py#L28)
+Shared base for entities that track collision queries. [Source](../doku2d/physics/collision.py#L28)
 
 Constructor: `_Cast(name=None, *, position=(0, 0), target_position=(0, 50), collision_mask=1, include_areas=False, exclude=())`.
 
@@ -3631,7 +3631,7 @@ Inherited members
 
 ### _Joint
 
-_Joint engine type. [Source](../doku2d/physics/joints.py#L10)
+Shared base for joints between two physics bodies. [Source](../doku2d/physics/joints.py#L10)
 
 Constructor: `_Joint(first, second, *, collide=False)`.
 
@@ -3649,7 +3649,7 @@ Inherited members
 
 ### SpriteBatch
 
-SpriteBatch engine type. [Source](../doku2d/rendering/batching.py#L31)
+Collects compatible sprite vertices for one draw. [Source](../doku2d/rendering/batching.py#L31)
 
 Constructor: `SpriteBatch()`.
 
@@ -3662,7 +3662,7 @@ Constructor: `SpriteBatch()`.
 
 ### ViewCuller
 
-ViewCuller engine type. [Source](../doku2d/rendering/culling.py#L31)
+Skips drawables outside the camera view. [Source](../doku2d/rendering/culling.py#L31)
 
 Constructor: `ViewCuller(view)`.
 
@@ -3675,7 +3675,7 @@ Constructor: `ViewCuller(view)`.
 
 ### _LayeredFollower
 
-_LayeredFollower engine type. [Source](../doku2d/rendering/layered_navigation.py#L96)
+Follows a route crossing multiple navigation floors. [Source](../doku2d/rendering/layered_navigation.py#L96)
 
 Constructor: `_LayeredFollower(navigation, body, route, speed)`.
 
@@ -3694,7 +3694,7 @@ Inherited members
 
 ### LightingRenderer
 
-LightingRenderer engine type. [Source](../doku2d/rendering/lighting.py#L48)
+Composites lights and shadows. [Source](../doku2d/rendering/lighting.py#L48)
 
 Constructor: `LightingRenderer(game)`.
 
@@ -3705,13 +3705,13 @@ Constructor: `LightingRenderer(game)`.
 
 ### _Mask
 
-_Mask engine type. [Source](../doku2d/rendering/mask.py#L11)
+Base for masks that clip drawing to a region. [Source](../doku2d/rendering/mask.py#L11)
 
 Constructor: `_Mask()`.
 
 ### _MaskPass
 
-_MaskPass engine type. [Source](../doku2d/rendering/mask.py#L49)
+Applies a mask on an intermediate draw surface. [Source](../doku2d/rendering/mask.py#L49)
 
 Constructor: `_MaskPass(game)`.
 
@@ -3721,7 +3721,7 @@ Constructor: `_MaskPass(game)`.
 
 ### _Particle
 
-_Particle engine type. [Source](../doku2d/rendering/particles.py#L51)
+Holds the position and age of a live particle. [Source](../doku2d/rendering/particles.py#L51)
 
 Constructor: `_Particle(position: sfml.system.Vector2, velocity: sfml.system.Vector2, lifetime: float, radius: float, rotation: float, spin: float, age: float = 0.0) -> None`.
 
@@ -3737,7 +3737,7 @@ Constructor: `_Particle(position: sfml.system.Vector2, velocity: sfml.system.Vec
 
 ### CanvasEffect
 
-CanvasEffect engine type. [Source](../doku2d/rendering/shader.py#L121)
+Holds a shader and its parameters for a canvas. [Source](../doku2d/rendering/shader.py#L121)
 
 Constructor: `CanvasEffect(game)`.
 
@@ -3747,7 +3747,7 @@ Constructor: `CanvasEffect(game)`.
 
 ### MeasuredTexture
 
-MeasuredTexture engine type. [Source](../doku2d/rendering/targets.py#L16)
+A render texture whose draws count toward frame statistics. [Source](../doku2d/rendering/targets.py#L16)
 
 Constructor: `MeasuredTexture(unsigned int width, unsigned int height, bool depthBuffer=False, bool srgb=False)`.
 
@@ -3785,7 +3785,7 @@ Inherited members
 
 ### MeasuredWindow
 
-MeasuredWindow engine type. [Source](../doku2d/rendering/targets.py#L20)
+A window whose draws count toward frame statistics. [Source](../doku2d/rendering/targets.py#L20)
 
 Constructor: `MeasuredWindow(VideoMode mode, str title, unsigned int style=SfWindowStyleDefault, ContextSettings settings=ContextSettings())`.
 
@@ -3845,7 +3845,7 @@ Inherited members
 
 ### _MeasuredTarget
 
-_MeasuredTarget engine type. [Source](../doku2d/rendering/targets.py#L5)
+Base for render targets whose draw calls are counted. [Source](../doku2d/rendering/targets.py#L5)
 
 Constructor: `_MeasuredTarget()`.
 
@@ -3855,7 +3855,7 @@ Constructor: `_MeasuredTarget()`.
 
 ### TileCollisions
 
-TileCollisions engine type. [Source](../doku2d/rendering/tilecollision.py#L54)
+Creates and updates physics bodies from TileMap data. [Source](../doku2d/rendering/tilecollision.py#L54)
 
 Constructor: `TileCollisions(tilemap)`.
 
@@ -3868,17 +3868,17 @@ Constructor: `TileCollisions(tilemap)`.
 
 ## Module functions
 
-- `doku2d.core.localization.tr(key, *, default=None, **values)`. Mark UI text so it can be resolved in the owning game's locale.
+- `doku2d.core.localization.tr(key, *, default=None, **values)`. Mark text to be resolved in the active locale.
 
-- `doku2d.dialogue.analysis.analyze_dialogue(tree, *, entry=None)`. Report unreachable local sections and a state that disables all answers.
+- `doku2d.dialogue.analysis.analyze_dialogue(tree, *, entry=None)`. Find unreachable sections and states that can block all responses.
 
 - `doku2d.cli.create_project(destination)`. Create a starter in an empty directory.
 
 - `doku2d.cli.run_project(project='.', *, arguments=())`. Run the project entry point.
 
-- `doku2d.cli.build_project(project='.', *, protect_assets=None)`. Compile a project with Nuitka and publish its standalone application.
+- `doku2d.cli.build_project(project='.', *, protect_assets=None)`. Compile the project with Nuitka into a standalone desktop application.
 
-- `doku2d.cli.build_atlas(directory, output=None, *, max_size=2048, padding=1)`. Pack a PNG directory into an atlas JSON and its companion image.
+- `doku2d.cli.build_atlas(directory, output=None, *, max_size=2048, padding=1)`. Pack PNGs into a shared atlas image and JSON definition.
 
 - `doku2d.android.build_android.build_android(project='.', abi='arm64-v8a', *, release=False, protect_assets=None)`. Build a debug APK or signed release AAB.
 

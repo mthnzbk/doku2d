@@ -7,6 +7,8 @@ mevcut GUI temasını kullanır ve metni harf harf gösterir.
 
 ## İlk konuşma
 
+Depo kökünden çalıştır. Örnek, depodaki hazır liman diyaloğunu açar.
+
 ```python
 from doku2d import DialogueBox, Game
 
@@ -24,6 +26,10 @@ Uzun bir satırı Page Up ve Page Down ile kaydırabilirsin.
 `characters_per_second=0` metni hemen gösterir.
 
 ## `.dialogue` dosyası
+
+Kendi projen için aşağıdaki metni `assets/harbor.dialogue` olarak kaydet
+ve ilk örnekte `asset_root="assets"` kullan. Portre dosyaları hazır değilse
+`@portrait` satırlarını kaldırarak konuşmayı deneyebilirsin.
 
 ```text
 @portrait "Liman kâtibi" left "portraits/keeper.png"
@@ -63,7 +69,7 @@ Aynı ağacı daha sonra `dialogue.start(tree)` ile açabilirsin.
 | Sinyal | Argüman |
 | --- | --- |
 | `line_changed` | `DialogueLine` |
-| `choice_selected` | `DialogueChoice`, seçimin metni ve hedefi |
+| `choice_selected` | Metni ve hedefi taşıyan bir `DialogueChoice` |
 | `event_triggered` | Olay adı |
 | `finished` | Argüman yok |
 
@@ -225,6 +231,10 @@ Bekçi: Bugünlük kapattık.
 - `@timeout saniye bölüm`, son replik tamamlanınca sayar. Süre ve alt konuşmadan dönüş konumu kayda girer.
 - `@input` için `text` sınırları karakter sayısını, `number` sınırları sayı aralığını belirtir. Giriş sonucu değiştirilebilir `state` sözlüğüne yazılır. Koşullarda `==` ve `!=` ile JSON değerlerini karşılaştırabilirsin.
 - `@call` içindeki son ad dönüş bölümüdür. Yol, çağıran dosyaya göre çözülür. `END` bulunduğun alt konuşmayı bitirir.
+- Örneği denemek için aynı dizinde `shared-keeper.dialogue` dosyası oluştur.
+  Dosyada `~ greeting` bölümünü aç, bir replik yaz ve `=> END` ekle.
 - `[pause=0.3]` daktiloyu replik içinde bekletir. `[shake]`, `[wave]` ve diğer hazır RichLabel efektleri replikte kullanılabilir.
 - `box.history` onaylanmış replikleri ve seçilmiş cevapları verir. `DialogueHistory(box)` hazır geçmiş kontrolüdür.
 - `SpeechBubble(npc, tr("npc.greeting", default="Selam!"))` kısa bir repliği dünya nesnesine bağlar. `say(...)` ile yeni replik başlatılabilir.
+
+[DialogueBox başvurusu](api-referencetr.md#dialoguebox) · [GUI yerelleştirme](guitr.md#yerelleştirme)

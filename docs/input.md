@@ -2,35 +2,62 @@
 
 [TR](inputtr.md) · [Documentation](index.md)
 
-**How do I make a keyboard key and a controller button do the same thing?** Bind both to one action.
-
-```python
-from doku2d import Game, JoyButton, Key
-
-game = Game()
-game.input.bind('interact', Key.E, JoyButton(0))
-```
-
-Check `self.input.is_action_just_pressed('interact')` inside an entity's update method. Use `is_action_pressed` for held input, `is_action_just_released` for release and `get_action_strength` for an analog value. `get_axis(negative, positive)` gives a signed axis. `get_vector()` uses `move_left`, `move_right`, `move_up` and `move_down` with normalized diagonals by default.
+Bind a key to a named action to get started. The examples below use an existing `Game` instance.
 
 ## Bindings and focus
 
-- Use `MouseButton(0)` for the primary mouse button. `JoyAxis('X', direction=1, deadzone=.2)` reads an axis. Set `device=0` for a particular controller. Default movement binds WASD, arrows and controller axes.
-- `bind` replaces an action's bindings. Use `capture_binding` for a settings menu, `cancel_binding_capture` to stop and `binding_hint` or `InputHint` to show the active binding. `InputHint(..., icons={'Gamepad 1': 'res://ui/a.png'})` supplies a per-binding icon.
-- Use `push_context(...)` and `pop_context(token)` for a menu's input context. A focused editor can consume input. `global_action=True` bypasses general GUI suppression while leaving consumed events with the GUI.
-- Use `action_press(action, strength, source=...)` and `action_release(action, source=...)` for programmatic input. Different sources are tracked independently.
-
-## Touch and vibration
+The default `move_left/right/up/down` actions combine WASD, arrow keys and gamepad axes. Diagonal movement is normalized and analog strength is preserved. `jump` uses Space and gamepad button 0, `interact` uses E and button 0, and `pause` uses Escape, P and button 7. Button numbers can vary by controller.
 
 ```python
-from doku2d import Anchor, VirtualJoystick
+from doku2d import Key, JoyButton, JoyAxis, MouseButton
 
-stick = game.add(VirtualJoystick())
-stick.anchor = Anchor.BOTTOM_LEFT
-stick.offset = (24, -24)
-game.input.bind_gesture('zoom', 'pinch')
+game.input.bind("attack", Key.F, JoyButton(2), MouseButton(0))
+game.input.bind("move_right", Key.D, Key.RIGHT, JoyAxis("X", deadzone=0.2))
+
+# update veya physics_update içinde:
+if self.input.is_action_just_pressed("attack"):
+    self.attack()
+
+held = self.input.is_action_pressed("attack")
+released = self.input.is_action_just_released("attack")
+strength = self.input.get_action_strength("attack")
+horizontal = self.input.get_axis("move_left", "move_right")
+direction = self.input.get_vector()  # Or pass four custom action names.
 ```
 
-`VirtualJoystick` drives ordinary movement actions. `TouchScreenButton.action` binds a touch button to an action. The gesture recognizer works with touches the UI did not capture and leaves Android's system edge gestures to the OS. Gesture names include `pinch`, `swipe_left`, `swipe_right`, `swipe_up`, `swipe_down` and `long_press`. `gesture_value('zoom')` gives the signed pinch change for the frame.
+`bind` replaces an action's previous mapping. `JoyButton(..., device=0)` and `JoyAxis(..., device=0)` target a particular controller. The default accepts any device. The press or release edge is available once in frame processing and once in physics processing. If a frame has no physics step, the edge is retained for the next one. Focus loss clears input.
 
-`game.input.vibrate(duration=.12, strength=.55)` returns whether supported hardware accepted the effect. Windows uses XInput, Android uses the phone vibrator, and other desktop hosts can use a system-provided SDL2 library. Set `game.input.vibration_enabled = False` to turn it off. [Touch tutorial](tutorials/en/tutorial8.md)
+Game actions are suppressed while a GUI control captures the keyboard. Keys consumed by the GUI stay out of gameplay until released. `global_action=True` exempts an action from general focus suppression. GUI consumption still takes precedence. Leave text-entry shortcuts scoped to gameplay if they should stay inactive while typing. Use `push_context(...)` and `pop_context(...)` for menus that allow only certain actions. [Player preferences and rebinding](runtime.md#rebinding-in-a-settings-menu)
+
+## Touch controls
+
+```python
+from doku2d import TouchScreenButton, VirtualJoystick
+
+button = TouchScreenButton()
+button.action = "jump"
+game.add(button)
+
+stick = game.add(VirtualJoystick())  # Binds to the default move_* actions.
+stick.bind_actions("left", "right", "up", "down")  # Optional custom action names.
+```
+
+Touch controls use the usual GUI size and position rules. To send virtual input yourself, call `action_press("jump", source=control)` and `action_release(...)`. Sources are independent, so releasing one leaves input held by another source active. Hiding, disabling or removing a touch control releases its input. [Touch tutorial](tutorials/en/tutorial8.md)
+
+## Gestures, input hints and vibration
+
+Bind a pinch, swipe or long press that the UI leaves unhandled. Android lets the system handle touches that start in the OS gesture area.
+
+```python
+from doku2d import InputHint
+
+game.input.bind_gesture('map_zoom', 'pinch')
+game.input.bind_gesture('next_page', 'swipe_left')
+game.input.bind_gesture('inspect', 'long_press')
+game.add(InputHint('interact', caption='Interact',
+                   icons={'Gamepad 1': 'res://ui/gamepad-a.png'}))
+```
+
+`game.input.gesture_value('map_zoom')` gives the signed pinch change for that frame. Use `swipe_left`, `swipe_right`, `swipe_up` or `swipe_down` for swipes. `InputHint` updates when the binding or device changes and uses a text label if there's no matching icon.
+
+`game.input.vibrate(duration=0.12, strength=0.55)` returns `True` if the Android device or supported desktop controller accepts the effect. Windows uses XInput. Other desktop hosts can use SDL2 when it is available. Let players turn it off with `game.input.vibration_enabled = False`.

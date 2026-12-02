@@ -8,7 +8,7 @@
 
 - **Windows:** WSL2 ve Ubuntu 24.04 kullan. Gerekirse yönetici PowerShell'de `wsl --install -d Ubuntu-24.04` çalıştır. Ubuntu'yu ilk kez açıp ayarla ve aşağıdaki Linux paketlerini orada kur. `wsl -l -v` çıktısında Ubuntu'nun WSL sürümünün 2 olduğunu kontrol et. Doku2D derleme komutlarını oyun klasöründeki Windows PowerShell'de çalıştır. Birden fazla WSL dağıtımı varsa aynı PowerShell oturumunda `$env:DOKU2D_ANDROID_WSL_DISTRO = 'Ubuntu-24.04'` ile hazırladığın dağıtımı seç. [WSL kurulumu](https://learn.microsoft.com/en-us/windows/wsl/install)
 - **Linux x86-64:** Aşağıdaki paketleri Linux terminalinde kur. Linux Python ortamını kullan.
-- **macOS veya ARM Linux:** Docker'ı başlat ve [derleme ortamı notlarına](../../androidtr.md) bak. Cihaza bağlanmak için ana sistemin ADB'sini kullan.
+- **macOS veya ARM Linux:** Docker'ı başlat ve [derleme ortamı notlarına](../../androidtr.md#derleme-ortamı) bak. Cihaza bağlanmak için ana sistemin ADB'sini kullan.
 
 Ubuntu'da veya WSL Ubuntu terminalinde çalıştır:
 

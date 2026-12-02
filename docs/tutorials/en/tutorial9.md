@@ -22,4 +22,7 @@ doku2d build
 
 4. Copy or zip the entire `dist/grove.dist` folder. Extract it somewhere away from the source and open `grove.exe`. Confirm the map, the collect sound and a save and load.
 
+To open the compiled game without a console window, put `windows_console = false`
+in the existing `[build]` table of `doku2d.toml`, then rebuild.
+
 **Check.** The executable opens without your Python virtual environment. If you see a missing file after copying it, check that the DLLs and asset folders traveled with the executable. For encryption, install the `protection` extra and use `--protect-assets`. [Desktop documentation](../../build.md) · [Nuitka compiler requirements](https://nuitka.net/user-documentation/user-manual.html)

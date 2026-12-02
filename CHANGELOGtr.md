@@ -2,6 +2,11 @@
 
 [EN](CHANGELOG.md)
 
+## Yayımlanmamış
+
+- Diyalog akışı, çalışma zamanı tanılaması, parçalı harita yükleme ve modül örnekleri dahil olmak üzere Türkçe ve İngilizce motor rehberlerinin kapsamı eşitlendi.
+- Başlangıç yönergeleri, belgelendirme listesi ve API açıklamaları iki dilde eşleştirildi.
+
 ## 1.0.0rc6
 
 - Windows derlemesinde konsol penceresini kapatmak için `build.windows_console` eklendi. Debug çizimi kamera dışındaki şekilleri atlar. Aynı atlası kullanan karo parçalarında animasyon ilerlerken yalnızca değişen karolar güncellenir.
@@ -65,7 +70,7 @@
 ## 1.0.0rc2
 
 - Diyalog dosyaları, koşullu ve süreli seçimler, oyuncu girişi, ortak alt
-  konuşmalar, kayıt ve konuşma geçmişi. Yerelleştirme, portreler, ses,
+  konuşmalar, konuşma içi kayıt noktaları ve konuşma geçmişi. Yerelleştirme, portreler, ses,
   metin efektleri ve karaktere bağlı konuşma balonları.
 - Diyalog önizlemesi, tıklanabilir dal haritası, otomatik yenileme ve
   dosya satırını gösteren akış, varlık ve çeviri uyarıları.

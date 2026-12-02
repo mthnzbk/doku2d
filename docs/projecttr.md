@@ -48,6 +48,16 @@ sonu açıklamalarıyla gösterir. İsteğe bağlı bir bölümü kullanmak içi
 başlığındaki ve kullanacağın ayarlardaki `#` işaretini kaldır. Üretilen
 `pyproject.toml` da Python proje bilgilerinin satır sonu açıklamalarını içerir.
 
+| Tablo | Ne ayarlanır? |
+| --- | --- |
+| `game` | Görünen ad, uygulama kimliği ve Python giriş dosyası |
+| `window` | Mantıksal boyut, açılış boyutu, ölçekleme, simge, FPS ve odak kaybında duraklatma |
+| `assets`, `build` | Varlık ve çıktı klasörleri, yürütülebilir dosya simgesi ve varlık koruması |
+| `storage`, `preferences` | Kayıt klasörü ve oyuncu tercihlerinin saklanması |
+| `ui`, `localization`, `localization.catalogs` | Tema, dil ve kataloglar |
+| `debug` | Debug katmanını açma ve kısayolunu seçme |
+| `android`, `android.signing` | Paket kimliği, sürümler, ek dosyalar ve yükleme anahtarı |
+
 ```toml
 [game]
 name = "Benim Oyunum"

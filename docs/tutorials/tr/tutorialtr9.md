@@ -22,4 +22,7 @@ doku2d build
 
 4. `dist/grove.dist` klasörünün tamamını kopyala veya zip olarak sıkıştır. Kaynak klasöründen farklı bir yere çıkartıp `grove.exe` dosyasını aç. Haritayı, toplama sesini, kayıt ve yüklemeyi dene.
 
+Derlenen oyunu konsol penceresi olmadan açmak için `doku2d.toml` dosyasındaki
+mevcut `[build]` tablosuna `windows_console = false` ekle ve yeniden derle.
+
 **Kontrol.** Oyun Python sanal ortamın olmadan açılır. Kopyaladıktan sonra eksik dosya hatası alırsan DLL'lerin ve varlık klasörünün de taşındığından emin ol. Şifreleme için `protection` eklentisini kurup `--protect-assets` kullan. [Masaüstü rehberi](../../buildtr.md) · [Nuitka derleyici gereksinimleri](https://nuitka.net/user-documentation/user-manual.html)

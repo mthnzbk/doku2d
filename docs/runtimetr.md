@@ -133,7 +133,8 @@ Partikül ve PointLight özel dokuları da kayıtta cache'e bağlanır. Native T
 vermek her zaman mümkündür. GUI'nin varsayılan Noto Sans fontu motorla ve OFL
 lisansıyla gelir; sistem fontuna bağımlı değildir ve aynı cache üzerinden yüklenir.
 
-`get_text`, `get_json`, `preload(*paths)`, `unload(path)`, `clear()` ve `cache_info`
+`read_bytes()` ve `is_file()` hem varlık klasörleriyle hem şifreli paketlerle
+çalışır. `get_text`, `get_json`, `preload(*paths)`, `unload(path)`, `clear()` ve `cache_info`
 vardır. JSON/map sonuçları bağımsız kopyalardır. Unload, halen kullanılan Texture
 örneklerini bozmaz; sonraki yüklemede yeni örnek oluşturur. Game kapanınca cache
 temizlenir. Uzun müziklerin stream oynatımı ayrı ses örnekleri kullanır.
@@ -322,6 +323,8 @@ Debug varsayılan olarak kapalıdır. Açıldığında katman FPS, kare aralığ
 nesne sayısı ve çizilen TileMap parça sayısını gösterir. Fizik şekillerini,
 kamera sınırlarını ve çizilen karo parçalarını da işaretler. `show_stats`,
 `show_collisions`, `show_camera` ve `show_chunks` ayrı ayrı değiştirilebilir.
+Katman görünürken F4 geliştirici konsolunu açar.
+`game.debug.console.register(name, callback)` ile kendi komutunu ekleyebilirsin.
 
 F3 son tamamlanan karede olay işleme, fizik, oyun güncellemesi, bölge yükleme,
 çizim, A* ve ekran sunumu sürelerini milisaniye olarak gösterir.

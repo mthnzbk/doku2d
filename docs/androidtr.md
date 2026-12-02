@@ -2,6 +2,9 @@
 
 [EN](android.md) · [Belge dizini](indextr.md)
 
+Şablonda derlemeyle dağıtılan yerel kitaplıklar ve bildirimler listelenir.
+[Üçüncü taraf bileşenler](../doku2d/android/template/THIRD_PARTYtr.md)
+
 **Oyunu telefonda nasıl açarım?** Önce test APK'sı üret. Gradle ilk test
 derlemesinde debug anahtarını otomatik oluşturur. Adımları oyun üzerinde
 izlemek için [Android dersine](tutorials/tr/tutorialtr11.md) bak.
@@ -10,7 +13,10 @@ izlemek için [Android dersine](tutorials/tr/tutorialtr11.md) bak.
 Proje dizininde `doku2d build android` komutu ARM64 telefonlar için
 `dist/android/` altında bir debug APK üretir. x86‑64 emülatörü için
 `doku2d build android --abi x86_64` kullanın. `--project` proje dizinini
-veya doğrudan `doku2d.toml` dosyasını seçer.
+veya doğrudan `doku2d.toml` dosyasını seçer. Çıktı klasörünü
+`[build].directory` ile değiştirebilirsin.
+
+## Derleme ortamı
 
 Android betiği Python 3.11 veya üzeriyle doğrudan çalışır.
 Motor kaynaklarını veya kurulu paketi içeren dizinden
@@ -18,7 +24,7 @@ Motor kaynaklarını veya kurulu paketi içeren dizinden
 
 - Windows’ta WSL2 üzerinde Ubuntu 24.04 gerekir. Mevcut `KoraAndroidBuild`
   dağıtımı varsa betik onu kullanır. `DOKU2D_ANDROID_WSL_DISTRO` ile başka
-  bir dağıtım seçilebilir.
+  bir dağıtım seçilebilir. Oyun klasörü Windows sürücüsünde kalabilir.
 - x86‑64 Linux ve WSL Ubuntu’da C/C++ derleyicileri, Java 17 ve aşağıdaki
   paketler gerekir.
 - macOS ve ARM Linux’ta Docker çalışır durumda olmalıdır. Betik Linux
@@ -32,8 +38,8 @@ sudo apt install build-essential ca-certificates cmake curl git libbz2-dev \
 
 İlk derleme SDK, NDK, Gradle ve motor bağımlılıklarını indirir. SDK
 lisansını kabul etmek için ilk derlemeyi etkileşimli terminalde çalıştırın.
-Çıktı debug anahtarıyla imzalanır ve Android 7.0 veya üzeri cihazlara
-test amaçlı kurulabilir.
+Test paketi API 35'i hedefler ve debug anahtarıyla imzalanır. Android 7.0
+veya üzeri cihazlara test amaçlı kurulabilir.
 
 Android ayarları isteğe bağlıdır. Motorun giriş dosyası, varlık klasörü,
 çeviri dosyaları ve tema otomatik paketlenir. Bunların dışındaki veri
@@ -124,4 +130,4 @@ sistem klavyesi açılır. `LineEdit` klavyedeki Bitti tuşuyla
 Klavye açıldığında oyun görünümü ekranda kalan alana sığar.
 
 
-Şifreli oyun varlıkları için [proje rehberine](projecttr.md#şifreli-varlık-paketi) bak.
+[ADB kurulumu](https://developer.android.com/tools/adb#Enabling) · [GUI rehberi](guitr.md#dokunmatik-kontroller) · [Şifreli varlıklar](projecttr.md#şifreli-varlık-paketi)

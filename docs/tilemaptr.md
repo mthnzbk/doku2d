@@ -107,6 +107,8 @@ speed = spawn.properties.get("speed", 220)
 koordinatlarıdır; grup/katman offset'leri zaten eklenmiştir. Property türü `object`
 olan değerler nesne kimliği olarak korunur. Dünya içindeki `visible`, nesnenin
 kendi görünürlüğüdür; katmanın görünürlüğü ayrıca uygulanır.
+Bir işaretçinin dünya konumu için
+`world.transform.transform_point(marker.position)` kullan.
 
 ### Tiled nesnelerinden oyun nesnesi oluşturma
 
