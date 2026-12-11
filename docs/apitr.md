@@ -14,6 +14,6 @@ Burada belgelenen türleri `doku2d` paketinden içe aktar. Genel API, belgelenen
 | `Path2D` ve `PathMotion` | Eğri rota oluşturur ve rotayı takip ettirir. |
 | `RayCast` ve `game.physics.raycast` | Bir doğru boyunca engel sorgular. |
 
-`Resource` ve `CanvasModulate` eş adları 1.x boyunca desteklenir. Uyumsuz kaldırmalar sonraki ana sürüme bırakılır. Motorun özellik kapsamı `1.0.0rc4` ile donduruldu. Kararlı 1.0 öncesinde değişiklikler hata düzeltmeleri, uyumluluk, doğrulama ve belgelere odaklanır.
+1.0 özellik kümesi kararlıdır.
 
 Konum ve boyut okumaları bir kopya döndürebilir. Nesneyi taşımak için `entity.position = (x, y)` ata. Kayıt biçimini oyun belirler. `game.saves` JSON kayıt yuvalarını okur ve yazar. Eski yuva biçiminin nasıl işlendiğine oyun karar verir. [Çalışma zamanı rehberi](runtimetr.md)

@@ -6,7 +6,7 @@ Open `doku2d.toml` in your game directory to change its name or window
 size. To create a project from PyPI:
 
 ```sh
-python -m pip install "doku2d>=1.0.0rc6,<2"
+python -m pip install "doku2d>=1.0.0,<2"
 doku2d create oyun
 cd oyun
 doku2d run

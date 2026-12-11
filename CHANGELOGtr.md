@@ -2,10 +2,11 @@
 
 [EN](CHANGELOG.md)
 
-## Yayımlanmamış
+## 1.0.0
 
 - Diyalog akışı, çalışma zamanı tanılaması, parçalı harita yükleme ve modül örnekleri dahil olmak üzere Türkçe ve İngilizce motor rehberlerinin kapsamı eşitlendi.
 - Başlangıç yönergeleri, belgelendirme listesi ve API açıklamaları iki dilde eşleştirildi.
+- Doku2D'nin ilk kararlı sürümü yayımlandı.
 
 ## 1.0.0rc6
 

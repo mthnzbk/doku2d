@@ -2,10 +2,11 @@
 
 [TR](CHANGELOGtr.md)
 
-## Unreleased
+## 1.0.0
 
 - Matched the English and Turkish engine guides, including dialogue flow, runtime diagnostics, streaming maps, and module examples.
 - Aligned starter instructions, the documentation checklist and API descriptions across both languages.
+- Published the first stable Doku2D release.
 
 ## 1.0.0rc6
 

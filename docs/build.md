@@ -19,7 +19,7 @@
 Install the build extra in the same environment where you installed the engine. Run the second command in the folder that contains `doku2d.toml`.
 
 ```sh
-python -m pip install "doku2d[build]>=1.0.0rc6,<2"
+python -m pip install "doku2d[build]>=1.0.0,<2"
 doku2d build
 ```
 

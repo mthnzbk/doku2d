@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "doku2d"
-version = "1.0.0rc6"
+version = "1.0.0"
 description = "Python için kod odaklı 2D oyun framework'ü"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -14,7 +14,7 @@ authors = [{name = "Metehan Özbek"}]
 dependencies = ["sfml>=3.0.2.0,<3.1", "pymunk>=7.0,<8"]
 classifiers = [
     "Intended Audience :: Developers",
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Operating System :: Microsoft :: Windows",
     "Programming Language :: Python :: 3",
     "Topic :: Software Development :: Libraries :: Python Modules",

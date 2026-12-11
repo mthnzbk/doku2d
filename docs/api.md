@@ -14,6 +14,6 @@ Import the types documented here from `doku2d`. The public API covers the docume
 | `Path2D` and `PathMotion` | Describe and follow a smooth route |
 | `RayCast` and `game.physics.raycast` | Query an obstacle along a line |
 
-`Resource` and `CanvasModulate` remain supported aliases during 1.x. Breaking removals are reserved for a later major version. The engine's feature scope was frozen in `1.0.0rc4`. Before 1.0 stable, changes focus on fixes, compatibility, verification and documentation.
+The 1.0 feature set is stable.
 
 Position and size getters may return copies. Set `entity.position = (x, y)` to update the entity. The project owns its save schema. `game.saves` reads and writes JSON slots, and the game decides how to interpret its older slot format. [Runtime guide](runtime.md)
